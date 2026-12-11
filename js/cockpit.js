@@ -69,6 +69,22 @@ export class Cockpit {
     this.scaleText.alpha = 0.8;
     this.front.addChild(this.shotText, this.scaleText);
 
+    // 打った回数（モニターの右上）
+    this.strokesText = new PIXI.Text({ text: '打数 0', style: glowStyle(C.monitor.labelSize + 2) });
+    this.strokesText.anchor.set(1, 0);
+    this.front.addChild(this.strokesText);
+
+    // ゴールしたときの表示（モニターの数字の上に重ねる）
+    this.goalView = new PIXI.Container();
+    this.goalBack = new PIXI.Graphics();
+    this.goalTitle = new PIXI.Text({ text: 'GOAL', style: glowStyle(C.monitor.valueSize + 18, CONFIG.course.gateColor) });
+    this.goalTitle.anchor.set(0.5);
+    this.goalDetail = new PIXI.Text({ text: '', style: { ...glowStyle(C.monitor.labelSize + 2), align: 'center' } });
+    this.goalDetail.anchor.set(0.5);
+    this.goalView.addChild(this.goalBack, this.goalTitle, this.goalDetail);
+    this.goalView.visible = false;
+    this.front.addChild(this.goalView);
+
     this.lamps = [];
     this.gauge = null;
   }
@@ -214,6 +230,12 @@ export class Cockpit {
       g.moveTo(mx + 12, rowY - 4).lineTo(mx + textW - 8, rowY - 4)
         .stroke({ width: 1, color: C.accent, alpha: i === 0 ? 0 : 0.18 });
     });
+    // 打った回数とゴールの表示の位置
+    this.strokesText.position.set(mx + textW - 12, my + 10);
+    this.goalBack.clear().roundRect(mx + 2, my + 2, textW - 4, mh - 4, 5).fill(m.screenColor);
+    this.goalTitle.position.set(mx + textW / 2, my + mh * 0.36);
+    this.goalDetail.position.set(mx + textW / 2, my + mh * 0.74);
+
     // 区切りの縦線
     g.moveTo(mx + textW, my + 10).lineTo(mx + textW, my + mh - 10).stroke({ width: 1, color: C.accent, alpha: 0.25 });
 
@@ -281,13 +303,32 @@ export class Cockpit {
     this.scaleText.position.set(width / 2, my + mh + 14 + C.infoSize + 6);
   }
 
+  setStrokes(count) {
+    this.strokesText.text = `打数 ${count}`;
+  }
+
+  showGoal(strokes, totalKm) {
+    const km = Math.floor(totalKm).toLocaleString('ja-JP');
+    this.goalDetail.text = `打数 ${strokes}　光の距離の合計 ${km} km\nR キーでやり直し`;
+    this.goalView.visible = true;
+  }
+
+  hideGoal() {
+    this.goalView.visible = false;
+  }
+
+  resetLastShot() {
+    this.shotText.text = '前のショット：まだありません';
+  }
+
   setLastShot(distanceKm, stageNumber) {
     const km = Math.floor(distanceKm).toLocaleString('ja-JP');
     this.shotText.text = `前のショット：${km} km（段階${stageNumber}）`;
   }
 
   // 毎フレーム呼ぶ。now は performance.now()、mode は ball.effectMode
-  update(now, charge, mode, color) {
+  // onDevice は、ボールがチャージ装置の上にいるか（いるときだけ装置が段階の色で光る）
+  update(now, charge, mode, color, onDevice = true) {
     // 数字は charge.js の値から
     this.rows[0].valueText.text = `${charge.elapsedSeconds.toFixed(2)} 秒`;
     this.rows[1].valueText.text = `${Math.floor(charge.distanceKm).toLocaleString('ja-JP')} km`;
@@ -303,7 +344,7 @@ export class Cockpit {
     const g = this.lights.clear();
     this.drawGauge(g, index, progress, lit, glow);
     this.drawLamps(g, now, lit, glow);
-    this.drawDeviceGlow(now, lit, glow);
+    this.drawDeviceGlow(now, onDevice ? lit : C.accent, onDevice ? glow : 0);
   }
 
   // 次の段階までの進み具合を示す円形のゲージと、段階の印
