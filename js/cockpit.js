@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { Score } from './score.js';
 
 // 宇宙船のコックピット：窓、窓の外の装置、計器盤とモニター
 // 時間はすべて performance.now() から計算し、フレーム数では数えない
@@ -70,7 +71,7 @@ export class Cockpit {
     this.front.addChild(this.shotText, this.scaleText);
 
     // 打った回数（モニターの右上）
-    this.strokesText = new PIXI.Text({ text: '打数 0', style: glowStyle(C.monitor.labelSize + 2) });
+    this.strokesText = new PIXI.Text({ text: '', style: glowStyle(C.monitor.labelSize + 2) });
     this.strokesText.anchor.set(1, 0);
     this.front.addChild(this.strokesText);
 
@@ -84,6 +85,11 @@ export class Cockpit {
     this.goalView.addChild(this.goalBack, this.goalTitle, this.goalDetail);
     this.goalView.visible = false;
     this.front.addChild(this.goalView);
+
+    // 9ホール分のスコアカード（窓の中央に重ねる）
+    this.scorecard = new PIXI.Container();
+    this.scorecard.visible = false;
+    this.front.addChild(this.scorecard);
 
     this.lamps = [];
     this.gauge = null;
@@ -303,18 +309,81 @@ export class Cockpit {
     this.scaleText.position.set(width / 2, my + mh + 14 + C.infoSize + 6);
   }
 
-  setStrokes(count) {
-    this.strokesText.text = `打数 ${count}`;
+  // モニターの右上：ホール番号、パー、打数
+  setHoleInfo(holeNumber, par, strokes) {
+    this.strokesText.text = `HOLE ${holeNumber}  PAR ${par}  打数 ${strokes}`;
   }
 
-  showGoal(strokes, totalKm) {
-    const km = Math.floor(totalKm).toLocaleString('ja-JP');
-    this.goalDetail.text = `打数 ${strokes}　光の距離の合計 ${km} km\nR キーでやり直し`;
+  // モニターの数字の上に、大きな文字の知らせを重ねる（HOLE の始まりやゴール）
+  showBanner(title, detail) {
+    this.goalTitle.text = title;
+    this.goalDetail.text = detail;
     this.goalView.visible = true;
   }
 
-  hideGoal() {
+  hideBanner() {
     this.goalView.visible = false;
+  }
+
+  // 9ホール分のスコアカード。score は score.js の Score
+  showScorecard(score) {
+    const sc = this.scorecard;
+    sc.removeChildren().forEach((c) => c.destroy());
+    const { left, top, right, bottom } = this.bounds;
+    const holes = score.pars.length;
+    const cols = holes + 2; // 見出し + 9ホール + 合計
+    const cardW = Math.min(right - left - 40, 760);
+    const cellW = (cardW - 24) / (cols + 0.6); // 左右の余白 12px ずつを引く
+    const firstW = cellW * 1.6;
+    const rowH = 34;
+    const cardH = rowH * 4 + 110;
+    const x0 = (left + right) / 2 - cardW / 2;
+    const y0 = (top + bottom) / 2 - cardH / 2;
+
+    const g = new PIXI.Graphics();
+    g.roundRect(x0, y0, cardW, cardH, 10).fill({ color: C.monitor.screenColor, alpha: 0.94 });
+    g.roundRect(x0, y0, cardW, cardH, 10).stroke({ width: 2, color: C.accent, alpha: 0.6 });
+    sc.addChild(g);
+
+    const title = new PIXI.Text({ text: 'SCORECARD', style: glowStyle(C.monitor.valueSize + 4, CONFIG.course.gateColor) });
+    title.anchor.set(0.5, 0);
+    title.position.set(x0 + cardW / 2, y0 + 14);
+    sc.addChild(title);
+
+    const tableY = y0 + 60;
+    const colX = (i) => (i === 0 ? x0 + 12 : x0 + 12 + firstW + (i - 1) * cellW);
+    const cell = (text, col, row, fill = C.monitor.textColor) => {
+      const t = new PIXI.Text({ text, style: glowStyle(C.monitor.labelSize + 4, fill) });
+      t.anchor.set(col === 0 ? 0 : 0.5, 0.5);
+      t.position.set(col === 0 ? colX(0) : colX(col) + cellW / 2, tableY + row * rowH + rowH / 2);
+      sc.addChild(t);
+    };
+
+    const totalDiff = score.totalStrokes - score.totalPar;
+    const rows = [
+      ['HOLE', ...score.pars.map((_, i) => String(i + 1)), '合計'],
+      ['PAR', ...score.pars.map(String), String(score.totalPar)],
+      ['打数', ...score.results.map((r) => (r === null ? '-' : String(r))), String(score.totalStrokes)],
+      ['差', ...score.results.map((r, i) => (r === null ? '-' : Score.formatDiff(r - score.pars[i]))), Score.formatDiff(totalDiff)],
+    ];
+    rows.forEach((cols, row) => {
+      cols.forEach((text, col) => cell(text, col, row, row === 0 || col === 0 ? C.accent : C.monitor.textColor));
+      if (row > 0) {
+        g.moveTo(x0 + 10, tableY + row * rowH).lineTo(x0 + cardW - 10, tableY + row * rowH)
+          .stroke({ width: 1, color: C.accent, alpha: 0.2 });
+      }
+    });
+    g.moveTo(colX(cols - 1), tableY).lineTo(colX(cols - 1), tableY + rowH * 4).stroke({ width: 1, color: C.accent, alpha: 0.3 });
+
+    const foot = new PIXI.Text({ text: 'R キーで 1番ホールから始める', style: glowStyle(C.monitor.labelSize + 2, C.accent) });
+    foot.anchor.set(0.5, 1);
+    foot.position.set(x0 + cardW / 2, y0 + cardH - 14);
+    sc.addChild(foot);
+    sc.visible = true;
+  }
+
+  hideScorecard() {
+    this.scorecard.visible = false;
   }
 
   resetLastShot() {

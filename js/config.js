@@ -94,11 +94,14 @@ export const CONFIG = {
     rockEdge: 0x6b5f55, // 岩のふち
     wallColor: 0x1c2638, // 金属の壁の色
     wallEdge: 0x4a5d80, // 金属の壁のふち
+    moverEdge: 0xffb347, // 動く障害物のふち（動くことがわかる色）
     gateColor: 0x7dffcf, // ゴールのゲートの色
     gatePulsePerSec: 0.8, // ゲートが脈打つ速さ（回/秒）
     gateSpinPerSec: 0.25, // ゲートのまわりの光が回る速さ（回/秒）
     goalInset: 0.3, // ボールの中心が輪の内側にこれだけ（ボールの半径の何倍か）入ったらゴール
     goalGlideMs: 600, // ゴールしたあと、ゲートの中心へ吸い込まれる時間（ミリ秒）
+    holeIntroMs: 2000, // ホールが始まったとき「HOLE / PAR」を出しておく時間（ミリ秒）
+    nextHoleMs: 3000, // ゴールしてから次のホールへ進むまでの時間（ミリ秒）
   },
 
   // 狙いの点線の矢印

@@ -1,35 +1,157 @@
 import { CONFIG } from './config.js';
 
-// コース：障害物とゴールのデータ、描画、当たり判定
-// 位置（x, y）は窓の中の割合（0 = 左・上、1 = 右・下）
-// 大きさ（r, w, h）は窓の短いほうの辺に対する割合。angle は度
-// スタートは、今のチャージ装置の上（窓の下の中央）
-export const COURSE = {
-  obstacles: [
-    { type: 'rock', x: 0.5, y: 0.52, r: 0.09 }, // 正面の大きな岩
-    { type: 'rock', x: 0.22, y: 0.34, r: 0.07 }, // 左上の岩
-    { type: 'rock', x: 0.7, y: 0.62, r: 0.055 }, // 右下の小さな岩
-    { type: 'wall', x: 0.66, y: 0.32, w: 0.42, h: 0.05, angle: -18 }, // ゴールの手前の壁
-    { type: 'wall', x: 0.12, y: 0.68, w: 0.05, h: 0.38, angle: 12 }, // 左下の壁
-    { type: 'wall', x: 0.9, y: 0.48, w: 0.3, h: 0.045, angle: 35 }, // 右の壁
-  ],
-  // 窓の奥のほう（上）に置く、光る輪のゲート
-  goal: { x: 0.8, y: 0.15, r: 0.075 },
-};
+// コース：9ホール分の障害物とゴールとパーのデータ、描画、当たり判定
+// スタートはどのホールも、チャージ装置の上（窓の下の中央）
+//
+// データの書き方
+// - 位置（x, y）は窓の中の割合（0 = 左・上、1 = 右・下）
+// - 大きさ（r, w, h, t）は窓の短いほうの辺に対する割合
+// - 岩：{ type: 'rock', x, y, r }
+// - 壁：{ type: 'wall', x, y, w, h, angle }（中心・幅・高さ・角度（度））
+//       または { type: 'wall', x1, y1, x2, y2, t }（両はしの位置と太さ）
+// - 動く障害物：move: { dx, dy, periodSec }
+//       窓の割合で dx, dy だけ、periodSec 秒の周期で行ったり来たりする
+export const HOLES = [
+  // 1番 パー4：正面の岩をよけて、右奥のゲートへ
+  {
+    par: 4,
+    goal: { x: 0.8, y: 0.15, r: 0.075 },
+    obstacles: [
+      { type: 'rock', x: 0.5, y: 0.52, r: 0.09 },
+      { type: 'rock', x: 0.22, y: 0.34, r: 0.07 },
+      { type: 'rock', x: 0.7, y: 0.62, r: 0.055 },
+      { type: 'wall', x: 0.66, y: 0.32, w: 0.42, h: 0.05, angle: -18 },
+      { type: 'wall', x: 0.12, y: 0.68, w: 0.05, h: 0.38, angle: 12 },
+      { type: 'wall', x: 0.9, y: 0.48, w: 0.3, h: 0.045, angle: 35 },
+    ],
+  },
+  // 2番 パー3：まっすぐ奥のゲート。左右に岩が2つだけ
+  {
+    par: 3,
+    goal: { x: 0.5, y: 0.2, r: 0.085 },
+    obstacles: [
+      { type: 'rock', x: 0.28, y: 0.45, r: 0.06 },
+      { type: 'rock', x: 0.73, y: 0.42, r: 0.055 },
+    ],
+  },
+  // 3番 パー5：2枚の長い壁のあいだを、右→左と曲がって左奥のゲートへ
+  {
+    par: 5,
+    goal: { x: 0.08, y: 0.15, r: 0.075 },
+    obstacles: [
+      { type: 'wall', x1: 0, y1: 0.66, x2: 0.62, y2: 0.66, t: 0.05 },
+      { type: 'wall', x1: 0.32, y1: 0.3, x2: 1, y2: 0.3, t: 0.05 },
+      { type: 'rock', x: 0.85, y: 0.78, r: 0.05 },
+      { type: 'rock', x: 0.5, y: 0.48, r: 0.035 },
+      { type: 'rock', x: 0.42, y: 0.15, r: 0.06 },
+    ],
+  },
+  // 4番 パー4：左奥のゲートの手前を、斜めの壁がふさぐ
+  {
+    par: 4,
+    goal: { x: 0.25, y: 0.15, r: 0.07 },
+    obstacles: [
+      { type: 'wall', x1: 0.16, y1: 0.46, x2: 0.52, y2: 0.38, t: 0.05 },
+      { type: 'rock', x: 0.66, y: 0.34, r: 0.07 },
+      { type: 'rock', x: 0.12, y: 0.62, r: 0.05 },
+      { type: 'wall', x1: 0.08, y1: 0.06, x2: 0.12, y2: 0.36, t: 0.04 },
+      { type: 'rock', x: 0.42, y: 0.18, r: 0.045 },
+    ],
+  },
+  // 5番 パー4：右奥のゲートへの道を大きな岩がふさぐ。ゲートの左右にも壁
+  {
+    par: 4,
+    goal: { x: 0.82, y: 0.2, r: 0.07 },
+    obstacles: [
+      { type: 'rock', x: 0.66, y: 0.5, r: 0.11 },
+      { type: 'wall', x1: 0.86, y1: 0.42, x2: 1, y2: 0.52, t: 0.045 },
+      { type: 'wall', x1: 0.68, y1: 0.08, x2: 0.66, y2: 0.34, t: 0.045 },
+      { type: 'rock', x: 0.35, y: 0.3, r: 0.06 },
+      { type: 'rock', x: 0.92, y: 0.75, r: 0.05 },
+    ],
+  },
+  // 6番 パー3：少し右のゲート。小さめのゲートの奥に壁
+  {
+    par: 3,
+    goal: { x: 0.62, y: 0.34, r: 0.068 },
+    obstacles: [
+      { type: 'rock', x: 0.44, y: 0.55, r: 0.045 },
+      { type: 'wall', x1: 0.7, y1: 0.16, x2: 0.86, y2: 0.28, t: 0.045 },
+      { type: 'rock', x: 0.3, y: 0.25, r: 0.06 },
+    ],
+  },
+  // 7番 パー4：右奥のゲートの下に棚のような壁。上から回り込む
+  {
+    par: 4,
+    goal: { x: 0.9, y: 0.15, r: 0.065 },
+    obstacles: [
+      { type: 'wall', x1: 0.62, y1: 0.31, x2: 1, y2: 0.31, t: 0.05 },
+      { type: 'rock', x: 0.45, y: 0.5, r: 0.07 },
+      { type: 'rock', x: 0.75, y: 0.55, r: 0.08 },
+      { type: 'rock', x: 0.25, y: 0.35, r: 0.06 },
+      { type: 'wall', x1: 0.56, y1: 0.04, x2: 0.6, y2: 0.2, t: 0.04 },
+    ],
+  },
+  // 8番 パー5：3段の通路を左→右→左と進む。いちばん上の通路で岩が左右に動く
+  {
+    par: 5,
+    goal: { x: 0.08, y: 0.14, r: 0.065 },
+    obstacles: [
+      { type: 'wall', x1: 0.26, y1: 0.68, x2: 1, y2: 0.68, t: 0.05 },
+      { type: 'wall', x1: 0, y1: 0.38, x2: 0.72, y2: 0.38, t: 0.05 },
+      { type: 'rock', x: 0.5, y: 0.53, r: 0.03 },
+      { type: 'rock', x: 0.45, y: 0.2, r: 0.065, move: { dx: 0.22, dy: 0, periodSec: 6 } },
+      { type: 'rock', x: 0.88, y: 0.8, r: 0.045 },
+    ],
+  },
+  // 9番 パー4：真上のゲート。正面の壁を回り込み、V字の壁のあいだへ入れる
+  {
+    par: 4,
+    goal: { x: 0.5, y: 0.12, r: 0.06 },
+    obstacles: [
+      { type: 'wall', x1: 0.36, y1: 0.47, x2: 0.64, y2: 0.47, t: 0.05 },
+      { type: 'rock', x: 0.22, y: 0.3, r: 0.07 },
+      { type: 'rock', x: 0.78, y: 0.3, r: 0.07 },
+      { type: 'wall', x1: 0.37, y1: 0.26, x2: 0.44, y2: 0.06, t: 0.04 },
+      { type: 'wall', x1: 0.63, y1: 0.26, x2: 0.56, y2: 0.06, t: 0.04 },
+    ],
+  },
+];
 
 export class Course {
   constructor() {
     this.view = new PIXI.Container();
-    this.shapes = new PIXI.Graphics(); // 岩と壁
+    this.shapes = new PIXI.Graphics(); // 止まっている岩と壁
+    this.movers = new PIXI.Graphics(); // 動く障害物（毎フレーム描き直す）
     this.lights = new PIXI.Graphics(); // ゲートの光と、当たったときの光（加算合成）
     this.lights.blendMode = 'add';
-    this.view.addChild(this.shapes, this.lights);
+    this.view.addChild(this.shapes, this.movers, this.lights);
+    this.holeIndex = 0;
+    this.bounds = null;
     this.obstacles = [];
     this.goal = null;
+    this.timeSec = 0; // 動く障害物のための経過時間（deltaMS で足していく）
+  }
+
+  get hole() {
+    return HOLES[this.holeIndex];
+  }
+
+  get par() {
+    return this.hole.par;
+  }
+
+  // ホールを切り替える
+  loadHole(index) {
+    this.holeIndex = index;
+    this.timeSec = 0;
+    this.obstacles = [];
+    if (this.bounds) this.layout(this.bounds);
   }
 
   // 窓の範囲（bounds）に合わせて、データを画面の位置と大きさに直して描く
   layout(bounds) {
+    this.bounds = bounds;
     const w = bounds.right - bounds.left;
     const h = bounds.bottom - bounds.top;
     const unit = Math.min(w, h);
@@ -37,43 +159,74 @@ export class Course {
     const py = (y) => bounds.top + y * h;
 
     const old = this.obstacles;
-    this.obstacles = COURSE.obstacles.map((o, i) => {
-      const base = { type: o.type, x: px(o.x), y: py(o.y), flashStart: old[i]?.flashStart ?? null };
-      if (o.type === 'rock') return { ...base, r: o.r * unit };
-      return { ...base, w: o.w * unit, h: o.h * unit, angle: (o.angle * Math.PI) / 180 };
+    this.obstacles = this.hole.obstacles.map((o, i) => {
+      const flashStart = old[i]?.flashStart ?? null;
+      const move = o.move ? { dx: o.move.dx * w, dy: o.move.dy * h, periodSec: o.move.periodSec } : null;
+      let shape;
+      if (o.type === 'rock') {
+        shape = { x: px(o.x), y: py(o.y), r: o.r * unit };
+      } else if (o.x1 !== undefined) {
+        // 両はしの位置から、中心・長さ・角度を求める
+        const x1 = px(o.x1); const y1 = py(o.y1);
+        const x2 = px(o.x2); const y2 = py(o.y2);
+        shape = {
+          x: (x1 + x2) / 2, y: (y1 + y2) / 2,
+          w: Math.hypot(x2 - x1, y2 - y1), h: o.t * unit,
+          angle: Math.atan2(y2 - y1, x2 - x1),
+        };
+      } else {
+        shape = { x: px(o.x), y: py(o.y), w: o.w * unit, h: o.h * unit, angle: (o.angle * Math.PI) / 180 };
+      }
+      return { type: o.type, ...shape, baseX: shape.x, baseY: shape.y, vx: 0, vy: 0, move, flashStart };
     });
-    this.goal = { x: px(COURSE.goal.x), y: py(COURSE.goal.y), r: COURSE.goal.r * unit };
-    this.drawShapes();
+    const goal = this.hole.goal;
+    this.goal = { x: px(goal.x), y: py(goal.y), r: goal.r * unit };
+    this.moveObstacles(0);
+
+    const g = this.shapes.clear();
+    for (const o of this.obstacles) if (!o.move) this.drawObstacle(g, o);
   }
 
-  drawShapes() {
-    const c = CONFIG.course;
-    const g = this.shapes.clear();
+  // 動く障害物を、経過時間から位置と速さを計算して動かす
+  moveObstacles(dtSec) {
+    this.timeSec += dtSec;
     for (const o of this.obstacles) {
-      if (o.type === 'rock') {
-        // 宇宙に浮かぶ岩：影と、光の当たるふちと、くぼみ
-        g.circle(o.x, o.y, o.r).fill(c.rockColor);
-        g.circle(o.x + o.r * 0.18, o.y + o.r * 0.18, o.r * 0.8).fill({ color: c.rockShadow, alpha: 0.6 });
-        g.circle(o.x, o.y, o.r).stroke({ width: 2, color: c.rockEdge, alpha: 0.8 });
-        g.circle(o.x - o.r * 0.35, o.y - o.r * 0.2, o.r * 0.22).fill({ color: c.rockShadow, alpha: 0.8 });
-        g.circle(o.x + o.r * 0.3, o.y + o.r * 0.35, o.r * 0.14).fill({ color: c.rockShadow, alpha: 0.8 });
-        g.circle(o.x + o.r * 0.1, o.y - o.r * 0.5, o.r * 0.09).fill({ color: c.rockShadow, alpha: 0.8 });
-      } else {
-        // 金属の壁：回転した長方形と、細い線とねじ
-        const pts = this.wallCorners(o);
-        g.poly(pts.flatMap((p) => [p.x, p.y])).fill(c.wallColor);
-        g.poly(pts.flatMap((p) => [p.x, p.y])).stroke({ width: 2, color: c.wallEdge });
-        const long = Math.max(o.w, o.h);
-        const alongX = o.w >= o.h;
-        for (const k of [-0.4, 0, 0.4]) {
-          const p = this.toWorld(o, alongX ? k * long : 0, alongX ? 0 : k * long);
-          g.circle(p.x, p.y, 2).fill(c.wallEdge);
-        }
-        const a = this.toWorld(o, alongX ? -o.w / 2 + 6 : 0, alongX ? 0 : -o.h / 2 + 6);
-        const b = this.toWorld(o, alongX ? o.w / 2 - 6 : 0, alongX ? 0 : o.h / 2 - 6);
-        g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 1, color: c.wallEdge, alpha: 0.35 });
-      }
+      if (!o.move) continue;
+      const w = (Math.PI * 2) / o.move.periodSec;
+      const s = Math.sin(this.timeSec * w);
+      const c = Math.cos(this.timeSec * w);
+      o.x = o.baseX + o.move.dx * s;
+      o.y = o.baseY + o.move.dy * s;
+      o.vx = o.move.dx * w * c; // px/秒
+      o.vy = o.move.dy * w * c;
     }
+  }
+
+  drawObstacle(g, o) {
+    const c = CONFIG.course;
+    if (o.type === 'rock') {
+      // 宇宙に浮かぶ岩：影と、光の当たるふちと、くぼみ
+      g.circle(o.x, o.y, o.r).fill(c.rockColor);
+      g.circle(o.x + o.r * 0.18, o.y + o.r * 0.18, o.r * 0.8).fill({ color: c.rockShadow, alpha: 0.6 });
+      g.circle(o.x, o.y, o.r).stroke({ width: 2, color: o.move ? c.moverEdge : c.rockEdge, alpha: 0.8 });
+      g.circle(o.x - o.r * 0.35, o.y - o.r * 0.2, o.r * 0.22).fill({ color: c.rockShadow, alpha: 0.8 });
+      g.circle(o.x + o.r * 0.3, o.y + o.r * 0.35, o.r * 0.14).fill({ color: c.rockShadow, alpha: 0.8 });
+      g.circle(o.x + o.r * 0.1, o.y - o.r * 0.5, o.r * 0.09).fill({ color: c.rockShadow, alpha: 0.8 });
+      return;
+    }
+    // 金属の壁：回転した長方形と、細い線とねじ
+    const pts = this.wallCorners(o);
+    g.poly(pts.flatMap((p) => [p.x, p.y])).fill(c.wallColor);
+    g.poly(pts.flatMap((p) => [p.x, p.y])).stroke({ width: 2, color: o.move ? c.moverEdge : c.wallEdge });
+    const long = Math.max(o.w, o.h);
+    const alongX = o.w >= o.h;
+    for (const k of [-0.4, 0, 0.4]) {
+      const p = this.toWorld(o, alongX ? k * long : 0, alongX ? 0 : k * long);
+      g.circle(p.x, p.y, 2).fill(c.wallEdge);
+    }
+    const a = this.toWorld(o, alongX ? -o.w / 2 + 6 : 0, alongX ? 0 : -o.h / 2 + 6);
+    const b = this.toWorld(o, alongX ? o.w / 2 - 6 : 0, alongX ? 0 : o.h / 2 - 6);
+    g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 1, color: c.wallEdge, alpha: 0.35 });
   }
 
   // 壁の中の座標（中心からの位置）を、画面の位置に直す
@@ -107,12 +260,13 @@ export class Course {
       ball.setCenter(ball.centerX + n.x * n.depth, ball.centerY + n.y * n.depth);
 
       // 面に向かって進んでいるときだけ、面の向き（法線）で反射し、少し減速する
-      const dot = ball.vx * n.x + ball.vy * n.y;
+      // 動く障害物は、障害物から見た速さで反射してから、障害物の速さを足す
+      const rvx = ball.vx - o.vx;
+      const rvy = ball.vy - o.vy;
+      const dot = rvx * n.x + rvy * n.y;
       if (dot < 0) {
-        ball.vx -= 2 * dot * n.x;
-        ball.vy -= 2 * dot * n.y;
-        ball.vx *= CONFIG.course.bounce;
-        ball.vy *= CONFIG.course.bounce;
+        ball.vx = (rvx - 2 * dot * n.x) * CONFIG.course.bounce + o.vx;
+        ball.vy = (rvy - 2 * dot * n.y) * CONFIG.course.bounce + o.vy;
         o.flashStart = now; // 当たった瞬間に光らせる
         hit = true;
       }
@@ -177,9 +331,14 @@ export class Course {
     return Math.hypot(x - this.goal.x, y - this.goal.y) < inner;
   }
 
-  // 毎フレーム呼ぶ。ゲートの光と、当たった障害物の光を描く
-  update(now) {
+  // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
+  // 動く障害物を動かし、ゲートの光と、当たった障害物の光を描く
+  update(now, dtMs) {
     const c = CONFIG.course;
+    this.moveObstacles(dtMs / 1000);
+    const m = this.movers.clear();
+    for (const o of this.obstacles) if (o.move) this.drawObstacle(m, o);
+
     const g = this.lights.clear();
 
     // ゲート：ゆっくり脈打つ光の輪
