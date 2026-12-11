@@ -25,6 +25,34 @@ export const CONFIG = {
     marginTop: 20, // 画面上端からの距離（px）
   },
 
+  // ショット：ためた光の距離でボールを弾く
+  // ボールの速さ（px/秒）＝ 光の距離（km）× 1/scaleDenominator
+  shot: {
+    scaleDenominator: 200, // 縮尺 1/200（光の距離 200 km → 速さ 1 px/秒）
+    maxSpeed: 3000, // 速さの上限（px/秒）
+    frictionPerSec: 1.2, // 摩擦。大きいほど早く止まる（1秒あたりの減速の強さ）
+    stopSpeed: 6, // この速さ（px/秒）より遅くなったら止める
+    bounce: 0.85, // 画面の端で跳ね返ったときに残る速さの割合
+  },
+
+  // 狙いの点線の矢印
+  aim: {
+    length: 130, // 矢印の長さ（px）
+    gap: 10, // ボールの縁から矢印までのすき間（px）
+    dash: 8, // 点線の1つの長さ（px）
+    dashGap: 6, // 点線のすき間（px）
+    width: 2, // 線の太さ（px）
+    headSize: 12, // 矢じりの大きさ（px）
+    alpha: 0.85, // 濃さ
+  },
+
+  // 前のショットと縮尺の表示
+  infoText: {
+    fontSize: 18, // 文字の大きさ（px）
+    color: 0xcccccc, // 文字の色
+    margin: 16, // 画面の端からの距離（px）
+  },
+
   // チャージの段階（光が進んだ距離がこの値に届いたら、その段階になる）
   // 段階の中では、次の段階の距離に近づくほど lightColor（淡い）から deepColor（濃い）へ変わる
   chargeStages: [
