@@ -5,6 +5,7 @@ import { Effect } from './effect.js';
 import { Cockpit } from './cockpit.js';
 import { Course, HOLES } from './course.js';
 import { Score } from './score.js';
+import { THEME } from './theme.js';
 
 // PixiJS アプリを画面いっぱいに作る
 const app = new PIXI.Application();
@@ -15,8 +16,24 @@ await app.init({
 });
 document.body.appendChild(app.canvas);
 
+// Web フォント（index.html で読み込む）が使えるようになるまで待ってから、PixiJS で文字を描く
+// 日本語の字は使う字だけが読み込まれるので、画面に出す字をまとめて渡す
+// ネットにつながらないときでも始められるよう、待つのは最大 4 秒
+const FONT_SAMPLE = '経過時間光の距離地球周回段階前のショット：まだありません縮尺（→ボールの速さ/秒）打数合計差キーで番ホールから始める後に次スコアカード周'
+  + 'HOLEPARGOALSCORECARDBIRDIEBOGEYEAGLEALBATROSSDOUBLETRIPLEINONE0123456789.,+-km px';
+async function loadFonts() {
+  if (!document.fonts) return;
+  const size = '20px';
+  const wait = Promise.all([
+    document.fonts.load(`${THEME.font.weight} ${size} "M PLUS Rounded 1c"`, FONT_SAMPLE),
+    document.fonts.load(`${THEME.font.weight} ${size} "JetBrains Mono"`, '0123456789.,+-km'),
+  ]).catch(() => {});
+  await Promise.race([wait, new Promise((resolve) => setTimeout(resolve, 4000))]);
+}
+await loadFonts();
+
 // 奥から：窓の外の宇宙と装置 → コース → 渦の演出 → ボール → 矢印 → 窓の枠と計器盤
-const cockpit = new Cockpit();
+const cockpit = new Cockpit(app.renderer);
 app.stage.addChild(cockpit.back);
 
 // 窓の中のコース（障害物とゴール）
@@ -198,6 +215,7 @@ app.ticker.add((ticker) => {
   ball.update(now, charge);
   ball.move(dtMs, bounds, course, now);
   course.update(now, dtMs);
+  cockpit.animate(dtMs); // 惑星をゆっくり回す
 
   // 動く障害物が、止まっているボールにぶつかったら押しのける
   if (ball.state === 'idle' || ball.state === 'charging' || ball.state === 'aiming') {
