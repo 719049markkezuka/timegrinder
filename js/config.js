@@ -55,4 +55,46 @@ export const CONFIG = {
     glowRadiusScale: 2.2, // 光の輪の大きさ（ボールの半径の何倍か）
     glowAlpha: 0.6, // 光の輪のいちばん濃いときの不透明度
   },
+
+  // 光の渦に吸い込まれる演出（js/effect.js）
+  // min〜max は、押し始め〜チャージ最大（fullAtKm）のあいだで変わる
+  vortex: {
+    fullAtKm: MOON_DISTANCE_KM, // この距離で演出が最大になる（km）
+    outerRadius: 230, // 筋と粒が生まれる外側の円の半径（px）
+    innerRadius: 16, // ここまで来たら中心で消える（px）
+    inwardSpeed: { min: 160, max: 360 }, // 中心へ向かう速さ（px/秒）
+    revolutionsPerSec: { min: 0.35, max: 1.6 }, // 外周での回転の速さ（回/秒）。内側ほど速く回る
+    maxItems: 400, // 同時に出す筋と粒の上限
+
+    // 光の筋
+    streak: {
+      perSec: { min: 18, max: 90 }, // 1秒に生まれる本数
+      tailMs: 110, // 尾の長さ（何ミリ秒前の位置まで伸ばすか）
+      segments: 5, // 尾を何区切りで描くか
+      width: 3, // 筋の太さ（px）
+      alpha: 0.75, // 色の濃さ
+      coreWidth: 1, // 中心の白い芯の太さ（px）
+      coreAlpha: 0.55, // 白い芯の濃さ
+    },
+
+    // 光の粒
+    dot: {
+      perSec: { min: 30, max: 150 }, // 1秒に生まれる数
+      radius: 1.8, // 半径（px）
+      alpha: 0.9, // 色の濃さ
+    },
+
+    // ボールのまわりのにじみ（オーラ）
+    aura: {
+      radius: { min: 34, max: 95 }, // 半径（px）
+      alpha: { min: 0.25, max: 0.85 }, // 明るさ
+      blur: 24, // ぼかしの強さ
+    },
+
+    // キーを離したときに外へはじける
+    burst: {
+      durationMs: 450, // 消えるまでの時間（ミリ秒）
+      speed: { min: 350, max: 750 }, // 外へ飛ぶ速さ（px/秒）
+    },
+  },
 };

@@ -43,6 +43,7 @@
 - js/config.js　縮尺や色などの設定
 - js/charge.js　押している時間を測り、光の距離を計算する
 - js/ball.js　ボールの動き
+- js/effect.js　チャージ中の光の渦とオーラの演出
 - js/course.js　コースと障害物
 
 ファイルが増えたら、この一覧も更新する。

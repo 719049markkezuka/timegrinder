@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { Charge } from './charge.js';
 import { Ball } from './ball.js';
+import { Effect } from './effect.js';
 
 // PixiJS アプリを画面いっぱいに作る
 const app = new PIXI.Application();
@@ -10,6 +11,10 @@ await app.init({
   antialias: true,
 });
 document.body.appendChild(app.canvas);
+
+// ボールの後ろに、光の渦の演出を置く
+const effect = new Effect();
+app.stage.addChild(effect.view);
 
 // 中央にボールを1つ描く
 const ball = new Ball();
@@ -30,6 +35,7 @@ app.stage.addChild(chargeText);
 // 画面サイズが変わっても配置を保つ
 function layout() {
   ball.setCenter(app.screen.width / 2, app.screen.height / 2);
+  effect.setCenter(app.screen.width / 2, app.screen.height / 2);
   chargeText.position.set(app.screen.width / 2, CONFIG.chargeText.marginTop);
 }
 layout();
@@ -64,9 +70,10 @@ function updateChargeText() {
   chargeText.text = `経過時間：${seconds} 秒\n光が進んだ距離：${km} km\n地球 ${laps} 周分`;
 }
 
-app.ticker.add(() => {
+app.ticker.add((ticker) => {
   const now = performance.now();
   charge.update(now);
   ball.update(now, charge);
+  effect.update(ticker.deltaMS, charge, CONFIG.chargeStages[ball.stageIndex].color);
   updateChargeText();
 });
