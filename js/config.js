@@ -1,4 +1,7 @@
 // 縮尺・色・大きさなどの調整値をまとめる
+const EARTH_CIRCUMFERENCE_KM = 40075; // 地球1周の長さ（km）
+const MOON_DISTANCE_KM = 384400; // 地球から月までの距離（km）
+
 export const CONFIG = {
   // 背景色
   backgroundColor: 0x000000,
@@ -7,5 +10,100 @@ export const CONFIG = {
   ball: {
     radius: 20, // 半径（px）
     color: 0xffffff, // 色
+  },
+
+  // 光の速さ（km/s）
+  lightSpeedKmPerSec: 299792.458,
+
+  // 地球1周の長さ（km）
+  earthCircumferenceKm: EARTH_CIRCUMFERENCE_KM,
+
+  // 光エネルギーの表示
+  chargeText: {
+    fontSize: 24, // 文字の大きさ（px）
+    color: 0xffffff, // 文字の色
+    marginTop: 20, // 画面上端からの距離（px）
+  },
+
+  // チャージの段階（光が進んだ距離がこの値に届いたら、その段階になる）
+  // 段階の中では、次の段階の距離に近づくほど lightColor（淡い）から deepColor（濃い）へ変わる
+  chargeStages: [
+    { distanceKm: 0, lightColor: 0xffffff, deepColor: 0xbcd2ff }, // 段階1：白（押し始め）
+    { distanceKm: EARTH_CIRCUMFERENCE_KM * 5, lightColor: 0xa8e0ff, deepColor: 0x0a3cff }, // 段階2：青（地球5周分）
+    { distanceKm: MOON_DISTANCE_KM, lightColor: 0xffd6a0, deepColor: 0xff5a00 }, // 段階3：オレンジ（月まで）
+  ],
+  // 最後の段階は次がないので、この距離でいちばん濃くなる（km）。月までの往復
+  lastStageDeepAtKm: MOON_DISTANCE_KM * 2,
+
+  // ボールとオーラの放射状グラデーション（中心が白く、外側ほど段階の色）
+  gradient: {
+    rings: 14, // 何重の円で描くか
+    whiteCore: 0.25, // 中心から何割までを白にするか
+  },
+
+  // 押している間のボールの震え
+  shake: {
+    minPx: 0.5, // 押し始めの震えの幅（px）
+    maxPx: 6, // いちばん大きい震えの幅（px）
+    fullAtKm: MOON_DISTANCE_KM, // この距離で震えが最大になる（km）
+  },
+
+  // ボールのまわりを回る光の粒
+  particles: {
+    count: 8, // 粒の数
+    radius: 2.5, // 粒の半径（px）
+    orbitRadius: 38, // ボールの中心から粒までの距離（px）
+    revolutionsPerSec: 1.2, // 1秒あたりの回転数
+    color: 0xffffff, // 粒の色
+  },
+
+  // 段階が上がった瞬間の光
+  stageFlash: {
+    durationMs: 250, // 光っている時間（ミリ秒）
+    scale: 1.6, // いちばん大きくなるときの倍率
+    glowRadiusScale: 2.2, // 光の輪の大きさ（ボールの半径の何倍か）
+    glowAlpha: 0.6, // 光の輪のいちばん濃いときの不透明度
+  },
+
+  // 光の渦に吸い込まれる演出（js/effect.js）
+  // min〜max は、押し始め〜チャージ最大（fullAtKm）のあいだで変わる
+  vortex: {
+    fullAtKm: MOON_DISTANCE_KM, // この距離で演出が最大になる（km）
+    outerRadius: 230, // 筋と粒が生まれる外側の円の半径（px）
+    innerRadius: 16, // ここまで来たら中心で消える（px）
+    inwardSpeed: { min: 160, max: 360 }, // 中心へ向かう速さ（px/秒）
+    revolutionsPerSec: { min: 0.35, max: 1.6 }, // 外周での回転の速さ（回/秒）。内側ほど速く回る
+    maxItems: 400, // 同時に出す筋と粒の上限
+
+    // 光の筋
+    streak: {
+      perSec: { min: 18, max: 90 }, // 1秒に生まれる本数
+      tailMs: 110, // 尾の長さ（何ミリ秒前の位置まで伸ばすか）
+      segments: 5, // 尾を何区切りで描くか
+      width: 3, // 筋の太さ（px）
+      alpha: 0.75, // 色の濃さ
+      coreWidth: 1, // 中心の白い芯の太さ（px）
+      coreAlpha: 0.55, // 白い芯の濃さ
+    },
+
+    // 光の粒
+    dot: {
+      perSec: { min: 30, max: 150 }, // 1秒に生まれる数
+      radius: 1.8, // 半径（px）
+      alpha: 0.9, // 色の濃さ
+    },
+
+    // ボールのまわりのにじみ（オーラ）
+    aura: {
+      radius: { min: 34, max: 95 }, // 半径（px）
+      alpha: { min: 0.25, max: 0.85 }, // 明るさ
+      blur: 24, // ぼかしの強さ
+    },
+
+    // キーを離したときに外へはじける
+    burst: {
+      durationMs: 450, // 消えるまでの時間（ミリ秒）
+      speed: { min: 350, max: 750 }, // 外へ飛ぶ速さ（px/秒）
+    },
   },
 };
