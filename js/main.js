@@ -3,7 +3,8 @@ import { Charge } from './charge.js';
 import { Ball } from './ball.js';
 import { Effect } from './effect.js';
 import { Cockpit } from './cockpit.js';
-import { Course } from './course.js';
+import { Course, HOLES } from './course.js';
+import { Score } from './score.js';
 
 // PixiJS アプリを画面いっぱいに作る
 const app = new PIXI.Application();
@@ -73,41 +74,86 @@ function drawAim() {
 // 窓の枠と計器盤は、ボールや演出より手前に置く
 app.stage.addChild(cockpit.front);
 
+// スコア（9ホール分のパーと打数）は score.js
+const charge = new Charge();
+const score = new Score(HOLES.map((h) => h.par));
+
+// 進み方：'play'（プレー中）→ 'holeDone'（ゴールして次のホールを待つ）→ … → 'scorecard'
+let phase = 'play';
+let introMsLeft = 0; // 「HOLE / PAR」を出しておく残り時間（ミリ秒）
+let nextMsLeft = 0; // 次のホールへ進むまでの残り時間（ミリ秒）
+
 // 画面サイズが変わっても配置を保つ。ボールが動けるのは窓の中だけ
 let bounds = null;
-let strokes = 0; // 打った回数
-let totalKm = 0; // 使った光の距離の合計
 function layout() {
   const result = cockpit.layout(app.screen.width, app.screen.height);
   bounds = result.bounds;
   course.layout(bounds);
   ball.setHome(result.home.x, result.home.y); // スタートはチャージ装置の上
   // まだ打っていないときは装置の上に乗せる。打ったあとは窓の中に収める
-  if (strokes === 0 && ball.state !== 'flying') ball.setCenter(ball.homeX, ball.homeY);
+  if (score.strokes === 0 && ball.state !== 'flying') ball.setCenter(ball.homeX, ball.homeY);
   else ball.keepInside(bounds);
   if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
+  if (phase === 'scorecard') cockpit.showScorecard(score);
 }
 layout();
 app.renderer.on('resize', layout);
 
-// 操作：待機 →（スペースを押す）チャージ →（離す）狙う →（クリック）発射
-//       狙っているときに Esc で取り消して待機に戻る。状態の切り替えは ball.js
-const charge = new Charge();
+function updateHoleInfo() {
+  cockpit.setHoleInfo(score.holeNumber, score.par, score.strokes);
+}
 
-// R：同じコースを最初からやり直す
-function restart() {
+// 今のホールを、チャージ装置の上から始める
+function startHole() {
+  course.loadHole(score.holeIndex);
   charge.reset();
   ball.reset();
   course.reset();
-  strokes = 0;
-  totalKm = 0;
-  cockpit.setStrokes(0);
+  phase = 'play';
+  nextMsLeft = 0;
+  introMsLeft = CONFIG.course.holeIntroMs;
+  cockpit.hideScorecard();
   cockpit.resetLastShot();
-  cockpit.hideGoal();
-  goalShown = false;
+  cockpit.showBanner(`HOLE ${score.holeNumber}`, `PAR ${score.par}`);
+  updateHoleInfo();
 }
-let goalShown = false;
 
+// R：今のホールをやり直す。スコアカードの画面では 1番ホールから
+function restart() {
+  if (phase === 'scorecard') score.reset();
+  else score.resetHole();
+  startHole();
+}
+
+// ゴールした：打数とパーとの差を出し、3秒後に次へ
+function finishHole() {
+  score.finishHole();
+  phase = 'holeDone';
+  nextMsLeft = CONFIG.course.nextHoleMs;
+  introMsLeft = 0;
+  const km = Math.floor(score.holeKm).toLocaleString('ja-JP');
+  const next = score.isLastHole ? '3秒後にスコアカード' : '3秒後に次のホール';
+  cockpit.showBanner(
+    Score.label(score.strokes, score.par),
+    `打数 ${score.strokes} / PAR ${score.par}　光の距離 ${km} km\n${next}`,
+  );
+}
+
+function goNext() {
+  if (score.isLastHole) {
+    phase = 'scorecard';
+    cockpit.hideBanner();
+    cockpit.showScorecard(score);
+    return;
+  }
+  score.nextHole();
+  startHole();
+}
+
+startHole();
+
+// 操作：待機 →（スペースを押す）チャージ →（離す）狙う →（クリック）発射
+//       狙っているときに Esc で取り消して待機に戻る。状態の切り替えは ball.js
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     ball.cancel(charge);
@@ -120,6 +166,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space') return;
   e.preventDefault();
   if (e.repeat) return; // 押しっぱなしの連続入力は無視
+  if (phase !== 'play') return;
   ball.startCharge(performance.now(), charge); // 待機のときだけ始まる
 });
 
@@ -136,28 +183,43 @@ window.addEventListener('blur', () => {
 
 // クリックで、矢印の方向へ発射する
 window.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || phase !== 'play') return;
   if (!ball.fire(aimAngle, charge)) return;
-  strokes += 1;
-  totalKm += charge.distanceKm;
-  cockpit.setStrokes(strokes);
+  score.addStroke(charge.distanceKm);
+  updateHoleInfo();
   cockpit.setLastShot(charge.distanceKm, charge.stage.index + 1);
 });
 
 // 毎フレーム、実際の時刻から計算し直して表示する
 app.ticker.add((ticker) => {
   const now = performance.now();
+  const dtMs = ticker.deltaMS;
   charge.update(now);
   ball.update(now, charge);
-  ball.move(ticker.deltaMS, bounds, course, now);
-  course.update(now);
-  if (ball.state === 'goal' && !goalShown) {
-    cockpit.showGoal(strokes, totalKm);
-    goalShown = true;
+  ball.move(dtMs, bounds, course, now);
+  course.update(now, dtMs);
+
+  // 動く障害物が、止まっているボールにぶつかったら押しのける
+  if (ball.state === 'idle' || ball.state === 'charging' || ball.state === 'aiming') {
+    course.collide(ball, now);
+    ball.stop();
+    ball.keepInside(bounds);
   }
+
+  // ホールの流れ（時間は deltaMS で数える）
+  if (phase === 'play' && ball.state === 'goal') finishHole();
+  if (introMsLeft > 0) {
+    introMsLeft -= dtMs;
+    if (introMsLeft <= 0 && phase === 'play') cockpit.hideBanner();
+  }
+  if (phase === 'holeDone') {
+    nextMsLeft -= dtMs;
+    if (nextMsLeft <= 0) goNext();
+  }
+
   // 演出はボールについていく。飛んでいる間は弾いた場所に残る
   if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
-  effect.update(ticker.deltaMS, ball.effectMode, charge.distanceKm, ball.color);
+  effect.update(dtMs, ball.effectMode, charge.distanceKm, ball.color);
   drawAim();
   // チャージの演出はボールのある場所で起こる。装置はボールが乗っているときだけ光る
   const onDevice = Math.hypot(ball.centerX - ball.homeX, ball.centerY - ball.homeY) < 1;
