@@ -54,6 +54,8 @@
 - 1つの機能に1つの feature ブランチ。動いたらすぐコミットする
 - リリースのタグは 1.0.0 の形で、main に付ける
 - push するときは、タグも送る
+- 強制 push（--force）、push 済みのコミットの reset や amend、squash、rebase はしない
+- マージは必ず --no-ff で行い、終わったら GitHub に push する
 
 ## 開発の段階（予定）
 
