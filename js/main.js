@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { Charge } from './charge.js';
+import { Ball } from './ball.js';
 
 // PixiJS アプリを画面いっぱいに作る
 const app = new PIXI.Application();
@@ -11,10 +12,8 @@ await app.init({
 document.body.appendChild(app.canvas);
 
 // 中央にボールを1つ描く
-const ball = new PIXI.Graphics()
-  .circle(0, 0, CONFIG.ball.radius)
-  .fill(CONFIG.ball.color);
-app.stage.addChild(ball);
+const ball = new Ball();
+app.stage.addChild(ball.view);
 
 // 画面上部に光エネルギーを表示する
 const chargeText = new PIXI.Text({
@@ -30,7 +29,7 @@ app.stage.addChild(chargeText);
 
 // 画面サイズが変わっても配置を保つ
 function layout() {
-  ball.position.set(app.screen.width / 2, app.screen.height / 2);
+  ball.setCenter(app.screen.width / 2, app.screen.height / 2);
   chargeText.position.set(app.screen.width / 2, CONFIG.chargeText.marginTop);
 }
 layout();
@@ -66,6 +65,8 @@ function updateChargeText() {
 }
 
 app.ticker.add(() => {
-  charge.update(performance.now());
+  const now = performance.now();
+  charge.update(now);
+  ball.update(now, charge);
   updateChargeText();
 });
