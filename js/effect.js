@@ -29,7 +29,8 @@ export class Effect {
     this.items = []; // 筋と粒
     this.streakDebt = 0; // まだ生まれていない筋の数（端数）
     this.dotDebt = 0;
-    this.wasCharging = false;
+    this.wasActive = false;
+    this.mix = 1; // 1 = チャージ中の強さ、0 = 狙っているときの弱さ
     this.auraFadeMs = 0; // 離したあとのオーラの残り時間
     this.auraFrom = { scale: 0, alpha: 0 };
   }
@@ -39,18 +40,27 @@ export class Effect {
   }
 
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS、color は今の段階の色
-  update(dtMs, charge, color) {
+  // mode：'charging'（チャージ中）、'aiming'（狙っている）、'off'（それ以外）
+  update(dtMs, mode, distanceKm, color) {
     const dt = dtMs / 1000;
     const v = CONFIG.vortex;
-    const progress = Math.min(1, charge.distanceKm / v.fullAtKm);
+    const progress = Math.min(1, distanceKm / v.fullAtKm);
+    const active = mode !== 'off';
 
-    // 離した瞬間：渦と粒を外へはじけさせる
-    if (this.wasCharging && !charge.isCharging) this.burst();
-    this.wasCharging = charge.isCharging;
+    // 狙うときは、実際の経過時間でなめらかに弱める
+    const target = mode === 'aiming' ? 0 : 1;
+    if (!this.wasActive && active) this.mix = target;
+    this.mix += (target - this.mix) * (1 - Math.exp(-dtMs / v.aiming.changeMs));
+    const level = v.aiming.level + (1 - v.aiming.level) * this.mix;
+    const auraLevel = v.aiming.auraLevel + (1 - v.aiming.auraLevel) * this.mix;
 
-    if (charge.isCharging) this.spawn(dt, progress);
-    this.move(dt, progress);
-    this.updateAura(dtMs, charge.isCharging, progress, color);
+    // 発射やキャンセルの瞬間：渦と粒を外へはじけさせる
+    if (this.wasActive && !active) this.burst();
+    this.wasActive = active;
+
+    if (active) this.spawn(dt * level, progress);
+    this.move(dt, progress, level);
+    this.updateAura(dtMs, active, progress, color, auraLevel);
     this.draw(color);
   }
 
@@ -94,10 +104,10 @@ export class Effect {
     this.dotDebt = 0;
   }
 
-  move(dt, progress) {
+  move(dt, progress, level = 1) {
     const v = CONFIG.vortex;
-    const inward = lerp(v.inwardSpeed, progress);
-    const spin = lerp(v.revolutionsPerSec, progress) * TAU;
+    const inward = lerp(v.inwardSpeed, progress) * level;
+    const spin = lerp(v.revolutionsPerSec, progress) * TAU * level;
 
     for (const item of this.items) {
       if (item.bursting) {
@@ -143,7 +153,7 @@ export class Effect {
     return { x: Math.cos(angle) * r, y: Math.sin(angle) * r };
   }
 
-  updateAura(dtMs, isCharging, progress, color) {
+  updateAura(dtMs, isCharging, progress, color, auraLevel = 1) {
     const a = CONFIG.vortex.aura;
     if (color !== this.auraColor) {
       this.auraColor = color;
@@ -153,7 +163,7 @@ export class Effect {
     if (isCharging) {
       const radius = lerp(a.radius, progress);
       this.aura.scale.set(radius / this.auraBaseRadius);
-      this.aura.alpha = lerp(a.alpha, progress);
+      this.aura.alpha = lerp(a.alpha, progress) * auraLevel;
       this.auraFrom = { scale: this.aura.scale.x, alpha: this.aura.alpha };
       this.auraFadeMs = CONFIG.vortex.burst.durationMs;
       return;

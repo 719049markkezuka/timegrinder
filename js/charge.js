@@ -33,6 +33,12 @@ export class Charge {
     }
   }
 
+  // 取り消し：ためた光を 0 に戻す
+  reset() {
+    this.startTime = null;
+    this.elapsedSeconds = 0;
+  }
+
   // 光が進んだ距離（km）
   get distanceKm() {
     return this.elapsedSeconds * CONFIG.lightSpeedKmPerSec;

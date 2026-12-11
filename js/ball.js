@@ -56,6 +56,12 @@ export class Ball {
     this.particles.visible = false;
     this.view.addChild(this.particles);
 
+    this.vx = 0; // 速さ（px/秒）
+    this.vy = 0;
+
+    // 操作の状態：'idle'（待機）、'charging'（チャージ）、'aiming'（狙う）、'flying'（飛んでいる）
+    this.state = 'idle';
+
     this.stageIndex = 0;
     this.color = stageColor(0, 0); // 今の色（段階の中の濃さを含む）
     this.flashStartTime = null;
@@ -72,6 +78,110 @@ export class Ball {
     this.color = color;
     drawRadialGradient(this.body, CONFIG.ball.radius, color);
     this.glow.tint = color;
+  }
+
+  get isMoving() {
+    return this.vx !== 0 || this.vy !== 0;
+  }
+
+  // ---- 状態の切り替え ----
+
+  // 待機 → チャージ：スペースキーを押した
+  startCharge(now, charge) {
+    if (this.state !== 'idle') return false;
+    charge.start(now);
+    this.state = 'charging';
+    return true;
+  }
+
+  // チャージ → 狙う：スペースキーを離した。光の距離をその値で確定する
+  // 狙っている間はチャージを止めているので、時間はエネルギーに足されない
+  confirmCharge(now, charge) {
+    if (this.state !== 'charging') return false;
+    charge.stop(now);
+    this.state = 'aiming';
+    return true;
+  }
+
+  // 狙う → 飛んでいる：クリックした。確定した光の距離で弾く
+  fire(angle, charge) {
+    if (this.state !== 'aiming') return false;
+    this.launch(angle, charge.distanceKm);
+    this.state = this.isMoving ? 'flying' : 'idle';
+    return true;
+  }
+
+  // 狙う → 待機：Esc。ためた光を取り消す
+  cancel(charge) {
+    if (this.state !== 'aiming') return false;
+    charge.reset();
+    this.state = 'idle';
+    return true;
+  }
+
+  // 演出に渡す状態
+  get effectMode() {
+    if (this.state === 'charging' || this.state === 'aiming') return this.state;
+    return 'off';
+  }
+
+  // 光の距離（km）を縮尺で速さ（px/秒）に変える。上限あり
+  static speedFor(distanceKm) {
+    const { scaleDenominator, maxSpeed } = CONFIG.shot;
+    return Math.min(maxSpeed, distanceKm / scaleDenominator);
+  }
+
+  // angle（ラジアン）の方向へ、光の距離に比例した速さで弾く
+  launch(angle, distanceKm) {
+    const speed = Ball.speedFor(distanceKm);
+    this.vx = Math.cos(angle) * speed;
+    this.vy = Math.sin(angle) * speed;
+    if (speed < CONFIG.shot.stopSpeed) this.stop();
+  }
+
+  stop() {
+    this.vx = 0;
+    this.vy = 0;
+  }
+
+  // 飛んでいる間の動き。dtMs は ticker.deltaMS
+  // 摩擦で少しずつ減速し、画面の端で跳ね返る
+  move(dtMs, width, height) {
+    if (!this.isMoving) return;
+    const { frictionPerSec, stopSpeed, bounce } = CONFIG.shot;
+    const r = CONFIG.ball.radius;
+
+    // 1回の時間が長いときは細かく分けて、壁を通り抜けないようにする
+    const steps = Math.max(1, Math.ceil(dtMs / 16));
+    const dt = dtMs / 1000 / steps;
+    for (let i = 0; i < steps; i++) {
+      const keep = Math.exp(-frictionPerSec * dt);
+      this.vx *= keep;
+      this.vy *= keep;
+      let x = this.centerX + this.vx * dt;
+      let y = this.centerY + this.vy * dt;
+
+      if (x < r) { x = r; this.vx = Math.abs(this.vx) * bounce; }
+      if (x > width - r) { x = width - r; this.vx = -Math.abs(this.vx) * bounce; }
+      if (y < r) { y = r; this.vy = Math.abs(this.vy) * bounce; }
+      if (y > height - r) { y = height - r; this.vy = -Math.abs(this.vy) * bounce; }
+      this.setCenter(x, y);
+
+      if (Math.hypot(this.vx, this.vy) < stopSpeed) {
+        this.stop();
+        this.state = 'idle'; // 止まったら待機に戻る
+        break;
+      }
+    }
+  }
+
+  // 画面の大きさが変わったとき、はみ出さないように中へ戻す
+  keepInside(width, height) {
+    const r = CONFIG.ball.radius;
+    this.setCenter(
+      Math.min(Math.max(this.centerX, r), Math.max(r, width - r)),
+      Math.min(Math.max(this.centerY, r), Math.max(r, height - r)),
+    );
   }
 
   // 光が進んだ距離から段階を求める
