@@ -81,7 +81,24 @@ export const CONFIG = {
     frictionPerSec: 1.2, // 摩擦。大きいほど早く止まる（1秒あたりの減速の強さ）
     stopSpeed: 6, // この速さ（px/秒）より遅くなったら止める
     bounce: 0.85, // 窓の端で跳ね返ったときに残る速さの割合
-    returnMs: 700, // 止まってから装置の上へ戻るまでの時間（ミリ秒）
+    maxStepPx: 6, // 当たり判定のため、1回に進む距離をこの長さ以下に分ける（px）
+  },
+
+  // コース（障害物とゴールの位置と大きさは js/course.js）
+  course: {
+    bounce: 0.8, // 障害物で跳ね返ったときに残る速さの割合
+    hitFlashMs: 220, // 当たった障害物が光っている時間（ミリ秒）
+    hitColor: 0xbfefff, // 当たったときの光の色
+    rockColor: 0x3a3430, // 岩の色
+    rockShadow: 0x1e1a18, // 岩の影とくぼみの色
+    rockEdge: 0x6b5f55, // 岩のふち
+    wallColor: 0x1c2638, // 金属の壁の色
+    wallEdge: 0x4a5d80, // 金属の壁のふち
+    gateColor: 0x7dffcf, // ゴールのゲートの色
+    gatePulsePerSec: 0.8, // ゲートが脈打つ速さ（回/秒）
+    gateSpinPerSec: 0.25, // ゲートのまわりの光が回る速さ（回/秒）
+    goalInset: 0.3, // ボールの中心が輪の内側にこれだけ（ボールの半径の何倍か）入ったらゴール
+    goalGlideMs: 600, // ゴールしたあと、ゲートの中心へ吸い込まれる時間（ミリ秒）
   },
 
   // 狙いの点線の矢印

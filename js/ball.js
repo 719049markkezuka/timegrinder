@@ -60,12 +60,11 @@ export class Ball {
     this.vy = 0;
 
     // 操作の状態：'idle'（待機）、'charging'（チャージ）、'aiming'（狙う）、'flying'（飛んでいる）
-    // 'returning' は、止まったあと装置の上へ戻っているところ（戻ったら待機）
+    // 'goal' はゴールしたあと（R キーでやり直すまで操作できない）
     this.state = 'idle';
-    this.homeX = 0; // 装置の上の位置
+    this.homeX = 0; // スタートの位置（チャージ装置の上）
     this.homeY = 0;
-    this.returnFrom = null;
-    this.returnMs = 0;
+    this.glide = null; // ゴールのゲートへ吸い込まれる動き
 
     this.stageIndex = 0;
     this.color = stageColor(0, 0); // 今の色（段階の中の濃さを含む）
@@ -149,30 +148,37 @@ export class Ball {
     this.vy = 0;
   }
 
-  // 装置の上の位置。飛んでいないときは、ボールはここに乗っている
+  // スタートの位置（チャージ装置の上）
   setHome(x, y) {
     this.homeX = x;
     this.homeY = y;
-    if (this.state === 'idle' || this.state === 'charging' || this.state === 'aiming') {
-      this.setCenter(x, y);
-    }
   }
 
-  // 飛んでいる間の動き。dtMs は ticker.deltaMS
-  // 摩擦で少しずつ減速し、窓の端（bounds）で跳ね返る
-  move(dtMs, bounds) {
-    if (this.state === 'returning') {
-      this.moveHome(dtMs);
+  // やり直し：スタートの位置に戻して待機にする
+  reset() {
+    this.stop();
+    this.state = 'idle';
+    this.glide = null;
+    this.setCenter(this.homeX, this.homeY);
+  }
+
+  // 飛んでいる間の動き。dtMs は ticker.deltaMS、now は performance.now()
+  // 摩擦で少しずつ減速し、窓の端（bounds）と障害物（course）で跳ね返る
+  move(dtMs, bounds, course, now) {
+    if (this.state === 'goal') {
+      this.moveGlide(dtMs);
       return;
     }
-    if (!this.isMoving) return;
-    const { frictionPerSec, stopSpeed, bounce } = CONFIG.shot;
+    if (this.state !== 'flying') return;
+    const { frictionPerSec, stopSpeed, bounce, maxStepPx } = CONFIG.shot;
     const r = CONFIG.ball.radius;
     const { left, top, right, bottom } = bounds;
 
-    // 1回の時間が長いときは細かく分けて、壁を通り抜けないようにする
-    const steps = Math.max(1, Math.ceil(dtMs / 16));
-    const dt = dtMs / 1000 / steps;
+    // 速いボールがすり抜けないよう、1回に進む距離が maxStepPx 以下になるまで細かく分ける
+    const seconds = dtMs / 1000;
+    const travel = Math.hypot(this.vx, this.vy) * seconds;
+    const steps = Math.min(2000, Math.max(1, Math.ceil(dtMs / 16), Math.ceil(travel / maxStepPx)));
+    const dt = seconds / steps;
     for (let i = 0; i < steps; i++) {
       const keep = Math.exp(-frictionPerSec * dt);
       this.vx *= keep;
@@ -180,36 +186,46 @@ export class Ball {
       let x = this.centerX + this.vx * dt;
       let y = this.centerY + this.vy * dt;
 
+      // 窓の枠で跳ね返る
       if (x < left + r) { x = left + r; this.vx = Math.abs(this.vx) * bounce; }
       if (x > right - r) { x = right - r; this.vx = -Math.abs(this.vx) * bounce; }
       if (y < top + r) { y = top + r; this.vy = Math.abs(this.vy) * bounce; }
       if (y > bottom - r) { y = bottom - r; this.vy = -Math.abs(this.vy) * bounce; }
       this.setCenter(x, y);
 
+      // 障害物で跳ね返る
+      if (course) course.collide(this, now);
+
+      // ゲートに入ったらゴール
+      if (course && course.isInGoal(this.centerX, this.centerY)) {
+        this.stop();
+        this.state = 'goal';
+        this.glide = {
+          from: { x: this.centerX, y: this.centerY },
+          to: { x: course.goal.x, y: course.goal.y },
+          ms: 0,
+        };
+        return;
+      }
+
+      // 止まったら、その場所で待機（次のショットはここから打つ）
       if (Math.hypot(this.vx, this.vy) < stopSpeed) {
         this.stop();
-        this.startReturn(); // 止まったら装置の上へ戻り、待機になる
-        break;
+        this.state = 'idle';
+        return;
       }
     }
   }
 
-  startReturn() {
-    this.state = 'returning';
-    this.returnFrom = { x: this.centerX, y: this.centerY };
-    this.returnMs = 0;
-  }
-
-  // 実際の経過時間で、なめらかに装置の上へ戻る
-  moveHome(dtMs) {
-    this.returnMs += dtMs;
-    const t = Math.min(1, this.returnMs / CONFIG.shot.returnMs);
+  // ゴールしたあと、実際の経過時間でなめらかにゲートの中心へ吸い込まれる
+  moveGlide(dtMs) {
+    if (!this.glide) return;
+    const g = this.glide;
+    g.ms += dtMs;
+    const t = Math.min(1, g.ms / CONFIG.course.goalGlideMs);
     const ease = t * t * (3 - 2 * t);
-    this.setCenter(
-      this.returnFrom.x + (this.homeX - this.returnFrom.x) * ease,
-      this.returnFrom.y + (this.homeY - this.returnFrom.y) * ease,
-    );
-    if (t >= 1) this.state = 'idle';
+    this.setCenter(g.from.x + (g.to.x - g.from.x) * ease, g.from.y + (g.to.y - g.from.y) * ease);
+    if (t >= 1) this.glide = null;
   }
 
   // 画面の大きさが変わったとき、窓（bounds）からはみ出さないように中へ戻す

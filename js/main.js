@@ -3,6 +3,7 @@ import { Charge } from './charge.js';
 import { Ball } from './ball.js';
 import { Effect } from './effect.js';
 import { Cockpit } from './cockpit.js';
+import { Course } from './course.js';
 
 // PixiJS アプリを画面いっぱいに作る
 const app = new PIXI.Application();
@@ -13,9 +14,13 @@ await app.init({
 });
 document.body.appendChild(app.canvas);
 
-// 奥から：窓の外の宇宙と装置 → 渦の演出 → ボール → 矢印 → 窓の枠と計器盤
+// 奥から：窓の外の宇宙と装置 → コース → 渦の演出 → ボール → 矢印 → 窓の枠と計器盤
 const cockpit = new Cockpit();
 app.stage.addChild(cockpit.back);
+
+// 窓の中のコース（障害物とゴール）
+const course = new Course();
+app.stage.addChild(course.view);
 
 // ボールの後ろに、光の渦の演出を置く
 const effect = new Effect();
@@ -70,11 +75,16 @@ app.stage.addChild(cockpit.front);
 
 // 画面サイズが変わっても配置を保つ。ボールが動けるのは窓の中だけ
 let bounds = null;
+let strokes = 0; // 打った回数
+let totalKm = 0; // 使った光の距離の合計
 function layout() {
   const result = cockpit.layout(app.screen.width, app.screen.height);
   bounds = result.bounds;
-  ball.setHome(result.home.x, result.home.y); // 飛んでいないときは装置の上に乗せる
-  ball.keepInside(bounds);
+  course.layout(bounds);
+  ball.setHome(result.home.x, result.home.y); // スタートはチャージ装置の上
+  // まだ打っていないときは装置の上に乗せる。打ったあとは窓の中に収める
+  if (strokes === 0 && ball.state !== 'flying') ball.setCenter(ball.homeX, ball.homeY);
+  else ball.keepInside(bounds);
   if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
 }
 layout();
@@ -84,9 +94,27 @@ app.renderer.on('resize', layout);
 //       狙っているときに Esc で取り消して待機に戻る。状態の切り替えは ball.js
 const charge = new Charge();
 
+// R：同じコースを最初からやり直す
+function restart() {
+  charge.reset();
+  ball.reset();
+  course.reset();
+  strokes = 0;
+  totalKm = 0;
+  cockpit.setStrokes(0);
+  cockpit.resetLastShot();
+  cockpit.hideGoal();
+  goalShown = false;
+}
+let goalShown = false;
+
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     ball.cancel(charge);
+    return;
+  }
+  if (e.code === 'KeyR') {
+    restart();
     return;
   }
   if (e.code !== 'Space') return;
@@ -110,6 +138,9 @@ window.addEventListener('blur', () => {
 window.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   if (!ball.fire(aimAngle, charge)) return;
+  strokes += 1;
+  totalKm += charge.distanceKm;
+  cockpit.setStrokes(strokes);
   cockpit.setLastShot(charge.distanceKm, charge.stage.index + 1);
 });
 
@@ -118,10 +149,17 @@ app.ticker.add((ticker) => {
   const now = performance.now();
   charge.update(now);
   ball.update(now, charge);
-  ball.move(ticker.deltaMS, bounds);
+  ball.move(ticker.deltaMS, bounds, course, now);
+  course.update(now);
+  if (ball.state === 'goal' && !goalShown) {
+    cockpit.showGoal(strokes, totalKm);
+    goalShown = true;
+  }
   // 演出はボールについていく。飛んでいる間は弾いた場所に残る
   if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
   effect.update(ticker.deltaMS, ball.effectMode, charge.distanceKm, ball.color);
   drawAim();
-  cockpit.update(now, charge, ball.effectMode, ball.color);
+  // チャージの演出はボールのある場所で起こる。装置はボールが乗っているときだけ光る
+  const onDevice = Math.hypot(ball.centerX - ball.homeX, ball.centerY - ball.homeY) < 1;
+  cockpit.update(now, charge, ball.effectMode, ball.color, onDevice);
 });
