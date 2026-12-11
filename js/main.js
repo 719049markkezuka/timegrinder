@@ -74,6 +74,6 @@ app.ticker.add((ticker) => {
   const now = performance.now();
   charge.update(now);
   ball.update(now, charge);
-  effect.update(ticker.deltaMS, charge, CONFIG.chargeStages[ball.stageIndex].color);
+  effect.update(ticker.deltaMS, charge, ball.color);
   updateChargeText();
 });

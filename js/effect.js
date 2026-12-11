@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { mixColor, drawRadialGradient } from './ball.js';
 
 // 光の渦に吸い込まれるチャージ演出
 // 動きは ticker の経過時間（deltaMS）で計算し、フレーム数では数えない
@@ -11,9 +12,10 @@ export class Effect {
   constructor() {
     this.view = new PIXI.Container();
 
-    // オーラ：ぼかした円を加算合成で重ねる
+    // オーラ：内側が明るく、外側ほど色が濃く薄くなる円をぼかし、加算合成で重ねる
     this.auraBaseRadius = CONFIG.vortex.aura.radius.max;
-    this.aura = new PIXI.Graphics().circle(0, 0, this.auraBaseRadius).fill(0xffffff);
+    this.auraColor = null;
+    this.aura = new PIXI.Graphics();
     this.aura.filters = [new PIXI.BlurFilter({ strength: CONFIG.vortex.aura.blur })];
     this.aura.blendMode = 'add';
     this.aura.alpha = 0;
@@ -125,6 +127,14 @@ export class Effect {
     return a;
   }
 
+  // 中心に近いほど白っぽく、外側ほど段階の色を濃くする
+  colorAt(point, color) {
+    const v = CONFIG.vortex;
+    const r = Math.hypot(point.x, point.y);
+    const t = Math.min(1, Math.max(0, (r - v.innerRadius) / (v.outerRadius - v.innerRadius)));
+    return mixColor(0xffffff, color, Math.sqrt(t));
+  }
+
   // 尾の位置：少し前（ms ミリ秒前）にいた場所
   pointBefore(item, ms) {
     const s = ms / 1000;
@@ -135,7 +145,11 @@ export class Effect {
 
   updateAura(dtMs, isCharging, progress, color) {
     const a = CONFIG.vortex.aura;
-    this.aura.tint = color;
+    if (color !== this.auraColor) {
+      this.auraColor = color;
+      // 重なった内側ほど明るく、外側は薄く消えていく
+      drawRadialGradient(this.aura, this.auraBaseRadius, color, (t) => 0.35 * (1 - t) + 0.08);
+    }
     if (isCharging) {
       const radius = lerp(a.radius, progress);
       this.aura.scale.set(radius / this.auraBaseRadius);
@@ -162,7 +176,7 @@ export class Effect {
       const head = this.pointBefore(item, 0);
 
       if (item.kind === 'dot') {
-        g.circle(head.x, head.y, dot.radius).fill({ color, alpha: dot.alpha * alpha });
+        g.circle(head.x, head.y, dot.radius).fill({ color: this.colorAt(head, color), alpha: dot.alpha * alpha });
         continue;
       }
 
@@ -174,7 +188,7 @@ export class Effect {
         const fade = 1 - (i - 1) / streak.segments;
         g.moveTo(prev.x, prev.y)
           .lineTo(next.x, next.y)
-          .stroke({ width: streak.width * fade, color, alpha: streak.alpha * alpha * fade, cap: 'round' });
+          .stroke({ width: streak.width * fade, color: this.colorAt(prev, color), alpha: streak.alpha * alpha * fade, cap: 'round' });
         prev = next;
       }
       // 頭の白い芯（重なると白っぽく光る）

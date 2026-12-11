@@ -25,12 +25,21 @@ export const CONFIG = {
     marginTop: 20, // 画面上端からの距離（px）
   },
 
-  // チャージの段階（光が進んだ距離がこの値に届いたら、その色になる）
+  // チャージの段階（光が進んだ距離がこの値に届いたら、その段階になる）
+  // 段階の中では、次の段階の距離に近づくほど lightColor（淡い）から deepColor（濃い）へ変わる
   chargeStages: [
-    { distanceKm: 0, color: 0xffffff }, // 段階1：白（押し始め）
-    { distanceKm: EARTH_CIRCUMFERENCE_KM * 5, color: 0x3399ff }, // 段階2：青（地球5周分）
-    { distanceKm: MOON_DISTANCE_KM, color: 0xff9900 }, // 段階3：オレンジ（月まで）
+    { distanceKm: 0, lightColor: 0xffffff, deepColor: 0xbcd2ff }, // 段階1：白（押し始め）
+    { distanceKm: EARTH_CIRCUMFERENCE_KM * 5, lightColor: 0xa8e0ff, deepColor: 0x0a3cff }, // 段階2：青（地球5周分）
+    { distanceKm: MOON_DISTANCE_KM, lightColor: 0xffd6a0, deepColor: 0xff5a00 }, // 段階3：オレンジ（月まで）
   ],
+  // 最後の段階は次がないので、この距離でいちばん濃くなる（km）。月までの往復
+  lastStageDeepAtKm: MOON_DISTANCE_KM * 2,
+
+  // ボールとオーラの放射状グラデーション（中心が白く、外側ほど段階の色）
+  gradient: {
+    rings: 14, // 何重の円で描くか
+    whiteCore: 0.25, // 中心から何割までを白にするか
+  },
 
   // 押している間のボールの震え
   shake: {

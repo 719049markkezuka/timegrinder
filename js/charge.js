@@ -42,4 +42,22 @@ export class Charge {
   get earthLaps() {
     return this.distanceKm / CONFIG.earthCircumferenceKm;
   }
+
+  // 今の段階と、その段階の中でどこまで進んだか（0〜1）
+  get stage() {
+    return stageAt(this.distanceKm);
+  }
+}
+
+// 光の距離から、段階の番号と段階の中の割合を求める
+export function stageAt(distanceKm) {
+  const stages = CONFIG.chargeStages;
+  let index = 0;
+  stages.forEach((stage, i) => {
+    if (distanceKm >= stage.distanceKm) index = i;
+  });
+  const start = stages[index].distanceKm;
+  const end = index + 1 < stages.length ? stages[index + 1].distanceKm : CONFIG.lastStageDeepAtKm;
+  const progress = Math.min(1, Math.max(0, (distanceKm - start) / (end - start)));
+  return { index, progress };
 }

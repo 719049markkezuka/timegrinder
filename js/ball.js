@@ -1,4 +1,30 @@
 import { CONFIG } from './config.js';
+import { stageAt } from './charge.js';
+
+// 2つの色を t（0〜1）の割合で混ぜる
+export function mixColor(a, b, t) {
+  const ch = (c, shift) => (c >> shift) & 0xff;
+  const m = (shift) => Math.round(ch(a, shift) + (ch(b, shift) - ch(a, shift)) * t);
+  return (m(16) << 16) | (m(8) << 8) | m(0);
+}
+
+// 段階と段階の中の割合から、今の色を求める（淡い色 → 濃い色）
+export function stageColor(index, progress) {
+  const stage = CONFIG.chargeStages[index];
+  return mixColor(stage.lightColor, stage.deepColor, progress);
+}
+
+// 中心が白く、外側ほど color になる放射状グラデーションを、重ねた円で描く
+// alphaAt(t) で外側ほど薄くすることもできる（t は 0 = 中心、1 = 外側）
+export function drawRadialGradient(g, radius, color, alphaAt = () => 1) {
+  const { rings, whiteCore } = CONFIG.gradient;
+  g.clear();
+  for (let i = rings; i >= 1; i--) {
+    const t = i / rings;
+    const toColor = Math.max(0, (t - whiteCore) / (1 - whiteCore));
+    g.circle(0, 0, radius * t).fill({ color: mixColor(0xffffff, color, toColor), alpha: alphaAt(t) });
+  }
+}
 
 // ボールの表示とチャージ演出
 // 時間は performance.now() と charge.js の値から計算し、フレーム数では数えない
@@ -15,10 +41,8 @@ export class Ball {
     this.glow.alpha = 0;
     this.view.addChild(this.glow);
 
-    // ボール本体（白で描き、tint で色を変える）
-    this.body = new PIXI.Graphics()
-      .circle(0, 0, CONFIG.ball.radius)
-      .fill(0xffffff);
+    // ボール本体（中心が白く、外側ほど段階の色の放射状グラデーション）
+    this.body = new PIXI.Graphics();
     this.view.addChild(this.body);
 
     // まわりを回る光の粒
@@ -33,8 +57,9 @@ export class Ball {
     this.view.addChild(this.particles);
 
     this.stageIndex = 0;
+    this.color = stageColor(0, 0); // 今の色（段階の中の濃さを含む）
     this.flashStartTime = null;
-    this.setColor(CONFIG.chargeStages[0].color);
+    this.setColor(this.color);
   }
 
   setCenter(x, y) {
@@ -44,17 +69,14 @@ export class Ball {
   }
 
   setColor(color) {
-    this.body.tint = color;
+    this.color = color;
+    drawRadialGradient(this.body, CONFIG.ball.radius, color);
     this.glow.tint = color;
   }
 
   // 光が進んだ距離から段階を求める
   static stageFor(distanceKm) {
-    let index = 0;
-    CONFIG.chargeStages.forEach((stage, i) => {
-      if (distanceKm >= stage.distanceKm) index = i;
-    });
-    return index;
+    return stageAt(distanceKm).index;
   }
 
   // 毎フレーム呼ぶ。now は performance.now()
@@ -65,12 +87,13 @@ export class Ball {
     this.updateFlash(now);
   }
 
+  // 段階が上がった瞬間は、次の段階の淡い色から始まる
   updateStage(now, distanceKm) {
-    const index = Ball.stageFor(distanceKm);
-    if (index === this.stageIndex) return;
+    const { index, progress } = stageAt(distanceKm);
     if (index > this.stageIndex) this.flashStartTime = now; // 上がった瞬間だけ光る
     this.stageIndex = index;
-    this.setColor(CONFIG.chargeStages[index].color);
+    const color = stageColor(index, progress);
+    if (color !== this.color) this.setColor(color);
   }
 
   // チャージが進むほど大きく震える。離したら止める
