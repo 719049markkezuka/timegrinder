@@ -59,6 +59,9 @@ export class Ball {
     this.vx = 0; // 速さ（px/秒）
     this.vy = 0;
 
+    // 操作の状態：'idle'（待機）、'charging'（チャージ）、'aiming'（狙う）、'flying'（飛んでいる）
+    this.state = 'idle';
+
     this.stageIndex = 0;
     this.color = stageColor(0, 0); // 今の色（段階の中の濃さを含む）
     this.flashStartTime = null;
@@ -79,6 +82,47 @@ export class Ball {
 
   get isMoving() {
     return this.vx !== 0 || this.vy !== 0;
+  }
+
+  // ---- 状態の切り替え ----
+
+  // 待機 → チャージ：スペースキーを押した
+  startCharge(now, charge) {
+    if (this.state !== 'idle') return false;
+    charge.start(now);
+    this.state = 'charging';
+    return true;
+  }
+
+  // チャージ → 狙う：スペースキーを離した。光の距離をその値で確定する
+  // 狙っている間はチャージを止めているので、時間はエネルギーに足されない
+  confirmCharge(now, charge) {
+    if (this.state !== 'charging') return false;
+    charge.stop(now);
+    this.state = 'aiming';
+    return true;
+  }
+
+  // 狙う → 飛んでいる：クリックした。確定した光の距離で弾く
+  fire(angle, charge) {
+    if (this.state !== 'aiming') return false;
+    this.launch(angle, charge.distanceKm);
+    this.state = this.isMoving ? 'flying' : 'idle';
+    return true;
+  }
+
+  // 狙う → 待機：Esc。ためた光を取り消す
+  cancel(charge) {
+    if (this.state !== 'aiming') return false;
+    charge.reset();
+    this.state = 'idle';
+    return true;
+  }
+
+  // 演出に渡す状態
+  get effectMode() {
+    if (this.state === 'charging' || this.state === 'aiming') return this.state;
+    return 'off';
   }
 
   // 光の距離（km）を縮尺で速さ（px/秒）に変える。上限あり
@@ -125,6 +169,7 @@ export class Ball {
 
       if (Math.hypot(this.vx, this.vy) < stopSpeed) {
         this.stop();
+        this.state = 'idle'; // 止まったら待機に戻る
         break;
       }
     }

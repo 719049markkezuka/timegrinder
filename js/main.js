@@ -33,7 +33,7 @@ window.addEventListener('pointermove', (e) => {
 
 function drawAim() {
   aim.clear();
-  if (ball.isMoving) return; // 飛んでいる間は狙わない
+  if (ball.state !== 'aiming') return; // 狙っているときだけ表示する
   const a = CONFIG.aim;
   const cos = Math.cos(aimAngle);
   const sin = Math.sin(aimAngle);
@@ -102,32 +102,38 @@ function layout() {
 layout();
 app.renderer.on('resize', layout);
 
-// スペースキーで光をためる
+// 操作：待機 →（スペースを押す）チャージ →（離す）狙う →（クリック）発射
+//       狙っているときに Esc で取り消して待機に戻る。状態の切り替えは ball.js
 const charge = new Charge();
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') {
+    ball.cancel(charge);
+    return;
+  }
   if (e.code !== 'Space') return;
   e.preventDefault();
-  if (e.repeat || charge.isCharging) return; // 押しっぱなしの連続入力は無視
-  if (ball.isMoving) return; // 飛んでいる間はチャージできない
-  charge.start(performance.now());
+  if (e.repeat) return; // 押しっぱなしの連続入力は無視
+  ball.startCharge(performance.now(), charge); // 待機のときだけ始まる
 });
 
-// 離した瞬間に、矢印の方向へ弾く
 window.addEventListener('keyup', (e) => {
   if (e.code !== 'Space') return;
   e.preventDefault();
-  if (!charge.isCharging) return;
-  charge.stop(performance.now());
-  ball.launch(aimAngle, charge.distanceKm);
-
-  const km = Math.floor(charge.distanceKm).toLocaleString('ja-JP');
-  shotText.text = `前のショット：${km} km（段階${charge.stage.index + 1}）`;
+  ball.confirmCharge(performance.now(), charge);
 });
 
-// 押したまま画面から離れたら、そこで止める
+// 押したまま画面から離れたら、その値で確定して狙う状態にする
 window.addEventListener('blur', () => {
-  charge.stop(performance.now());
+  ball.confirmCharge(performance.now(), charge);
+});
+
+// クリックで、矢印の方向へ発射する
+window.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  if (!ball.fire(aimAngle, charge)) return;
+  const km = Math.floor(charge.distanceKm).toLocaleString('ja-JP');
+  shotText.text = `前のショット：${km} km（段階${charge.stage.index + 1}）`;
 });
 
 // 毎フレーム、実際の時刻から計算し直して表示する
@@ -144,8 +150,8 @@ app.ticker.add((ticker) => {
   ball.update(now, charge);
   ball.move(ticker.deltaMS, app.screen.width, app.screen.height);
   // 演出はボールについていく。飛んでいる間は弾いた場所に残る
-  if (!ball.isMoving) effect.setCenter(ball.centerX, ball.centerY);
-  effect.update(ticker.deltaMS, charge, ball.color);
+  if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
+  effect.update(ticker.deltaMS, ball.effectMode, charge.distanceKm, ball.color);
   drawAim();
   updateChargeText();
 });
