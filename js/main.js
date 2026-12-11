@@ -2,6 +2,7 @@ import { CONFIG } from './config.js';
 import { Charge } from './charge.js';
 import { Ball } from './ball.js';
 import { Effect } from './effect.js';
+import { Cockpit } from './cockpit.js';
 
 // PixiJS アプリを画面いっぱいに作る
 const app = new PIXI.Application();
@@ -11,6 +12,10 @@ await app.init({
   antialias: true,
 });
 document.body.appendChild(app.canvas);
+
+// 奥から：窓の外の宇宙と装置 → 渦の演出 → ボール → 矢印 → 窓の枠と計器盤
+const cockpit = new Cockpit();
+app.stage.addChild(cockpit.back);
 
 // ボールの後ろに、光の渦の演出を置く
 const effect = new Effect();
@@ -60,44 +65,17 @@ function drawAim() {
   ]).fill({ color: ball.color, alpha: a.alpha });
 }
 
-// 画面上部に光エネルギーを表示する
-const chargeText = new PIXI.Text({
-  text: '',
-  style: {
-    fill: CONFIG.chargeText.color,
-    fontSize: CONFIG.chargeText.fontSize,
-    align: 'center',
-  },
-});
-chargeText.anchor.set(0.5, 0);
-app.stage.addChild(chargeText);
+// 窓の枠と計器盤は、ボールや演出より手前に置く
+app.stage.addChild(cockpit.front);
 
-// 前のショットと、使っている縮尺を表示する
-const infoStyle = { fill: CONFIG.infoText.color, fontSize: CONFIG.infoText.fontSize };
-const shotText = new PIXI.Text({ text: '前のショット：まだありません', style: infoStyle });
-shotText.anchor.set(0, 1);
-app.stage.addChild(shotText);
-
-const scaleDenominator = CONFIG.shot.scaleDenominator.toLocaleString('ja-JP');
-const scaleText = new PIXI.Text({
-  text: `縮尺 1/${scaleDenominator}（光の距離 ${scaleDenominator} km → ボールの速さ 1 px/秒）`,
-  style: infoStyle,
-});
-scaleText.anchor.set(1, 1);
-app.stage.addChild(scaleText);
-
-// 最初はボールを画面の中央に置く
-ball.setCenter(app.screen.width / 2, app.screen.height / 2);
-effect.setCenter(ball.centerX, ball.centerY);
-
-// 画面サイズが変わっても配置を保つ
+// 画面サイズが変わっても配置を保つ。ボールが動けるのは窓の中だけ
+let bounds = null;
 function layout() {
-  const { width, height } = app.screen;
-  const m = CONFIG.infoText.margin;
-  ball.keepInside(width, height);
-  chargeText.position.set(width / 2, CONFIG.chargeText.marginTop);
-  shotText.position.set(m, height - m);
-  scaleText.position.set(width - m, height - m);
+  const result = cockpit.layout(app.screen.width, app.screen.height);
+  bounds = result.bounds;
+  ball.setHome(result.home.x, result.home.y); // 飛んでいないときは装置の上に乗せる
+  ball.keepInside(bounds);
+  if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
 }
 layout();
 app.renderer.on('resize', layout);
@@ -132,26 +110,18 @@ window.addEventListener('blur', () => {
 window.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   if (!ball.fire(aimAngle, charge)) return;
-  const km = Math.floor(charge.distanceKm).toLocaleString('ja-JP');
-  shotText.text = `前のショット：${km} km（段階${charge.stage.index + 1}）`;
+  cockpit.setLastShot(charge.distanceKm, charge.stage.index + 1);
 });
 
 // 毎フレーム、実際の時刻から計算し直して表示する
-function updateChargeText() {
-  const seconds = charge.elapsedSeconds.toFixed(2);
-  const km = Math.floor(charge.distanceKm).toLocaleString('ja-JP');
-  const laps = charge.earthLaps.toFixed(2);
-  chargeText.text = `経過時間：${seconds} 秒\n光が進んだ距離：${km} km\n地球 ${laps} 周分`;
-}
-
 app.ticker.add((ticker) => {
   const now = performance.now();
   charge.update(now);
   ball.update(now, charge);
-  ball.move(ticker.deltaMS, app.screen.width, app.screen.height);
+  ball.move(ticker.deltaMS, bounds);
   // 演出はボールについていく。飛んでいる間は弾いた場所に残る
   if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
   effect.update(ticker.deltaMS, ball.effectMode, charge.distanceKm, ball.color);
   drawAim();
-  updateChargeText();
+  cockpit.update(now, charge, ball.effectMode, ball.color);
 });

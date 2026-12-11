@@ -60,7 +60,12 @@ export class Ball {
     this.vy = 0;
 
     // 操作の状態：'idle'（待機）、'charging'（チャージ）、'aiming'（狙う）、'flying'（飛んでいる）
+    // 'returning' は、止まったあと装置の上へ戻っているところ（戻ったら待機）
     this.state = 'idle';
+    this.homeX = 0; // 装置の上の位置
+    this.homeY = 0;
+    this.returnFrom = null;
+    this.returnMs = 0;
 
     this.stageIndex = 0;
     this.color = stageColor(0, 0); // 今の色（段階の中の濃さを含む）
@@ -144,12 +149,26 @@ export class Ball {
     this.vy = 0;
   }
 
+  // 装置の上の位置。飛んでいないときは、ボールはここに乗っている
+  setHome(x, y) {
+    this.homeX = x;
+    this.homeY = y;
+    if (this.state === 'idle' || this.state === 'charging' || this.state === 'aiming') {
+      this.setCenter(x, y);
+    }
+  }
+
   // 飛んでいる間の動き。dtMs は ticker.deltaMS
-  // 摩擦で少しずつ減速し、画面の端で跳ね返る
-  move(dtMs, width, height) {
+  // 摩擦で少しずつ減速し、窓の端（bounds）で跳ね返る
+  move(dtMs, bounds) {
+    if (this.state === 'returning') {
+      this.moveHome(dtMs);
+      return;
+    }
     if (!this.isMoving) return;
     const { frictionPerSec, stopSpeed, bounce } = CONFIG.shot;
     const r = CONFIG.ball.radius;
+    const { left, top, right, bottom } = bounds;
 
     // 1回の時間が長いときは細かく分けて、壁を通り抜けないようにする
     const steps = Math.max(1, Math.ceil(dtMs / 16));
@@ -161,26 +180,45 @@ export class Ball {
       let x = this.centerX + this.vx * dt;
       let y = this.centerY + this.vy * dt;
 
-      if (x < r) { x = r; this.vx = Math.abs(this.vx) * bounce; }
-      if (x > width - r) { x = width - r; this.vx = -Math.abs(this.vx) * bounce; }
-      if (y < r) { y = r; this.vy = Math.abs(this.vy) * bounce; }
-      if (y > height - r) { y = height - r; this.vy = -Math.abs(this.vy) * bounce; }
+      if (x < left + r) { x = left + r; this.vx = Math.abs(this.vx) * bounce; }
+      if (x > right - r) { x = right - r; this.vx = -Math.abs(this.vx) * bounce; }
+      if (y < top + r) { y = top + r; this.vy = Math.abs(this.vy) * bounce; }
+      if (y > bottom - r) { y = bottom - r; this.vy = -Math.abs(this.vy) * bounce; }
       this.setCenter(x, y);
 
       if (Math.hypot(this.vx, this.vy) < stopSpeed) {
         this.stop();
-        this.state = 'idle'; // 止まったら待機に戻る
+        this.startReturn(); // 止まったら装置の上へ戻り、待機になる
         break;
       }
     }
   }
 
-  // 画面の大きさが変わったとき、はみ出さないように中へ戻す
-  keepInside(width, height) {
-    const r = CONFIG.ball.radius;
+  startReturn() {
+    this.state = 'returning';
+    this.returnFrom = { x: this.centerX, y: this.centerY };
+    this.returnMs = 0;
+  }
+
+  // 実際の経過時間で、なめらかに装置の上へ戻る
+  moveHome(dtMs) {
+    this.returnMs += dtMs;
+    const t = Math.min(1, this.returnMs / CONFIG.shot.returnMs);
+    const ease = t * t * (3 - 2 * t);
     this.setCenter(
-      Math.min(Math.max(this.centerX, r), Math.max(r, width - r)),
-      Math.min(Math.max(this.centerY, r), Math.max(r, height - r)),
+      this.returnFrom.x + (this.homeX - this.returnFrom.x) * ease,
+      this.returnFrom.y + (this.homeY - this.returnFrom.y) * ease,
+    );
+    if (t >= 1) this.state = 'idle';
+  }
+
+  // 画面の大きさが変わったとき、窓（bounds）からはみ出さないように中へ戻す
+  keepInside(bounds) {
+    const r = CONFIG.ball.radius;
+    const { left, top, right, bottom } = bounds;
+    this.setCenter(
+      Math.min(Math.max(this.centerX, left + r), Math.max(left + r, right - r)),
+      Math.min(Math.max(this.centerY, top + r), Math.max(top + r, bottom - r)),
     );
   }
 

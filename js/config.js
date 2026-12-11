@@ -18,11 +18,59 @@ export const CONFIG = {
   // 地球1周の長さ（km）
   earthCircumferenceKm: EARTH_CIRCUMFERENCE_KM,
 
-  // 光エネルギーの表示
-  chargeText: {
-    fontSize: 24, // 文字の大きさ（px）
-    color: 0xffffff, // 文字の色
-    marginTop: 20, // 画面上端からの距離（px）
+  // コックピット（js/cockpit.js）
+  cockpit: {
+    windowHeightRatio: 0.66, // 画面の高さのうち、窓が占める割合
+    frameWidth: 22, // 窓の金属の枠の太さ（px）
+    cornerBevel: 70, // 窓の上の角を斜めに切る大きさ（px）
+    pillarWidth: 16, // 窓を区切る斜めの柱の太さ（px）
+    pillarTopX: 0.33, // 柱の上の端の位置（画面の幅に対する割合。左の柱）
+    pillarBottomX: 0.24, // 柱の下の端の位置（同上）
+
+    // 色：暗い紺と黒の金属
+    spaceColor: 0x02040b, // 窓の外の宇宙
+    starCount: 140, // 星の数
+    metalDark: 0x0a0f1a, // 金属のいちばん暗い色
+    metal: 0x141c2b, // 金属の色
+    metalLight: 0x26324a, // 金属のふち（光が当たるところ）
+    lineColor: 0x31415e, // 細い線の模様
+    accent: 0x5fd3ff, // 計器の水色
+
+    // エネルギーをためる装置（ボールが乗る台）
+    device: {
+      ringRadiusX: 52, // 輪の横の半径（px）
+      ringRadiusY: 13, // 輪の縦の半径（px）
+      height: 54, // 窓の下の枠から輪までの高さ（px）
+      baseTopWidth: 70, // 台座の上の幅（px）
+      baseBottomWidth: 150, // 台座の下の幅（px）
+    },
+
+    // 計器盤のモニター
+    monitor: {
+      maxWidth: 560, // いちばん大きいときの幅（px）
+      widthRatio: 0.5, // 画面の幅に対する割合
+      maxHeight: 170, // いちばん大きいときの高さ（px）
+      screenColor: 0x03080f, // 画面の暗い色
+      fontFamily: '"SF Mono", Menlo, Consolas, "Courier New", monospace',
+      labelSize: 11, // 項目名の文字の大きさ（px）
+      valueSize: 22, // 数字の文字の大きさ（px）
+      textColor: 0xd8f6ff, // 文字の色
+      glowColor: 0x5fd3ff, // 文字の光の色
+      glowBlur: 8, // 文字の光のにじみ
+    },
+
+    // 計器盤のランプ
+    lamps: {
+      spacing: 18, // ランプの間隔（px）
+      radius: 3.5, // ランプの半径（px）
+      rows: 2, // 列の数
+      colors: [0x5fd3ff, 0xffb347, 0x6dff9e], // 待機中のランプの色
+      periodMs: { min: 700, max: 3200 }, // 点滅の周期（ミリ秒）
+      chargingSpeed: 2.5, // チャージ中は何倍速く点滅するか
+    },
+
+    // 前のショットと縮尺の表示
+    infoSize: 12, // 文字の大きさ（px）
   },
 
   // ショット：ためた光の距離でボールを弾く
@@ -32,7 +80,8 @@ export const CONFIG = {
     maxSpeed: 3000, // 速さの上限（px/秒）
     frictionPerSec: 1.2, // 摩擦。大きいほど早く止まる（1秒あたりの減速の強さ）
     stopSpeed: 6, // この速さ（px/秒）より遅くなったら止める
-    bounce: 0.85, // 画面の端で跳ね返ったときに残る速さの割合
+    bounce: 0.85, // 窓の端で跳ね返ったときに残る速さの割合
+    returnMs: 700, // 止まってから装置の上へ戻るまでの時間（ミリ秒）
   },
 
   // 狙いの点線の矢印
@@ -46,12 +95,6 @@ export const CONFIG = {
     alpha: 0.85, // 濃さ
   },
 
-  // 前のショットと縮尺の表示
-  infoText: {
-    fontSize: 18, // 文字の大きさ（px）
-    color: 0xcccccc, // 文字の色
-    margin: 16, // 画面の端からの距離（px）
-  },
 
   // チャージの段階（光が進んだ距離がこの値に届いたら、その段階になる）
   // 段階の中では、次の段階の距離に近づくほど lightColor（淡い）から deepColor（濃い）へ変わる
