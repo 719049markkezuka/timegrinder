@@ -2,45 +2,50 @@ import { CONFIG } from './config.js';
 import { Charge } from './charge.js';
 import { Ball } from './ball.js';
 import { Effect } from './effect.js';
-import { Cockpit } from './cockpit.js';
+import { Hud } from './hud.js';
+import { Scenery } from './scenery.js';
 import { Course, HOLES } from './course.js';
 import { Score } from './score.js';
 import { THEME } from './theme.js';
+import { P, INK, dotLine, dotTriangle } from './pixel.js';
 
 // PixiJS アプリを画面いっぱいに作る
+// ドット絵なので、なめらかにする処理（アンチエイリアス）は使わず、拡大はニアレストネイバー
+PIXI.TextureSource.defaultOptions.scaleMode = 'nearest';
 const app = new PIXI.Application();
 await app.init({
-  background: CONFIG.backgroundColor,
+  background: THEME.colors.paper,
   resizeTo: window,
-  antialias: true,
+  antialias: false,
+  roundPixels: true,
+  resolution: window.devicePixelRatio || 1,
+  autoDensity: true,
 });
 document.body.appendChild(app.canvas);
 
-// Web フォント（index.html で読み込む）が使えるようになるまで待ってから、PixiJS で文字を描く
+// ドットの Web フォント（index.html で読み込む DotGothic16）が使えるようになるまで待ってから、PixiJS で文字を描く
 // 日本語の字は使う字だけが読み込まれるので、画面に出す字をまとめて渡す
 // ネットにつながらないときでも始められるよう、待つのは最大 4 秒
 const FONT_SAMPLE = '経過時間光の距離地球周回段階前のショット：まだありません縮尺（→ボールの速さ/秒）打数合計差キーで番ホールから始める後に次スコアカード周'
   + 'HOLEPARGOALSCORECARDBIRDIEBOGEYEAGLEALBATROSSDOUBLETRIPLEINONE0123456789.,+-km px';
 async function loadFonts() {
   if (!document.fonts) return;
-  const size = '20px';
   const wait = Promise.all([
-    document.fonts.load(`${THEME.font.weight} ${size} "M PLUS Rounded 1c"`, FONT_SAMPLE),
-    document.fonts.load(`${THEME.font.weight} ${size} "JetBrains Mono"`, '0123456789.,+-km'),
+    document.fonts.load(`${THEME.size.label}px "DotGothic16"`, FONT_SAMPLE),
+    document.fonts.load(`${THEME.size.value}px "DotGothic16"`, FONT_SAMPLE),
   ]).catch(() => {});
   await Promise.race([wait, new Promise((resolve) => setTimeout(resolve, 4000))]);
 }
 await loadFonts();
 
-// 奥から：窓の外の宇宙と装置 → コース → 渦の演出 → ボール → 矢印 → 窓の枠と計器盤
-const cockpit = new Cockpit(app.renderer);
-app.stage.addChild(cockpit.back);
+// 奥から：飾り（地面、星、雲）→ コース → 粒の演出 → ボール → 矢印 → 上の端の表示
+const scenery = new Scenery();
+app.stage.addChild(scenery.view);
 
-// 窓の中のコース（障害物とゴール）
 const course = new Course();
 app.stage.addChild(course.view);
 
-// ボールの後ろに、光の渦の演出を置く
+// ボールの後ろに、ドットの粒が集まる演出を置く
 const effect = new Effect();
 app.stage.addChild(effect.view);
 
@@ -59,37 +64,29 @@ window.addEventListener('pointermove', (e) => {
   if (Math.hypot(dx, dy) > CONFIG.ball.radius) aimAngle = Math.atan2(dy, dx);
 });
 
+// 狙っているときだけ、ドットの点線と三角の矢じりで方向を示す
 function drawAim() {
   aim.clear();
-  if (ball.state !== 'aiming') return; // 狙っているときだけ表示する
-  const a = CONFIG.aim;
+  if (ball.state !== 'aiming') return;
+  const a = THEME.aim;
   const cos = Math.cos(aimAngle);
   const sin = Math.sin(aimAngle);
   const start = CONFIG.ball.radius + a.gap;
   const end = start + a.length;
-  const style = { width: a.width, color: ball.color, alpha: a.alpha, cap: 'round' };
-
-  for (let d = start; d < end - a.headSize; d += a.dash + a.dashGap) {
-    const d2 = Math.min(d + a.dash, end - a.headSize);
-    aim.moveTo(ball.centerX + cos * d, ball.centerY + sin * d)
-      .lineTo(ball.centerX + cos * d2, ball.centerY + sin * d2)
-      .stroke(style);
-  }
-  // 矢じり
-  const tipX = ball.centerX + cos * end;
-  const tipY = ball.centerY + sin * end;
-  const backX = tipX - cos * a.headSize;
-  const backY = tipY - sin * a.headSize;
-  const half = a.headSize * 0.6;
-  aim.poly([
-    tipX, tipY,
-    backX - sin * half, backY + cos * half,
-    backX + sin * half, backY - cos * half,
-  ]).fill({ color: ball.color, alpha: a.alpha });
+  const head = a.headDots * P;
+  const back = end - head;
+  const x = ball.centerX;
+  const y = ball.centerY;
+  dotLine(aim, x + cos * start, y + sin * start, x + cos * back, y + sin * back, INK, [a.dashDots, a.gapDots]);
+  const half = head * 0.6;
+  const bx = x + cos * back;
+  const by = y + sin * back;
+  dotTriangle(aim, x + cos * end, y + sin * end, bx - sin * half, by + cos * half, bx + sin * half, by - cos * half, INK);
 }
 
-// 窓の枠と計器盤は、ボールや演出より手前に置く
-app.stage.addChild(cockpit.front);
+// 上の端の文字の表示、知らせ、スコアカードは、いちばん手前
+const hud = new Hud();
+app.stage.addChild(hud.view);
 
 // スコア（9ホール分のパーと打数）は score.js
 const charge = new Charge();
@@ -100,27 +97,30 @@ let phase = 'play';
 let introMsLeft = 0; // 「HOLE / PAR」を出しておく残り時間（ミリ秒）
 let nextMsLeft = 0; // 次のホールへ進むまでの残り時間（ミリ秒）
 
-// 画面サイズが変わっても配置を保つ。ボールが動けるのは窓の中だけ
+// 画面サイズが変わっても配置を保つ。ボールが動けるのは、上の表示の下から地面の線の上まで
 let bounds = null;
 function layout() {
-  const result = cockpit.layout(app.screen.width, app.screen.height);
+  const w = app.screen.width;
+  const h = app.screen.height;
+  const result = hud.layout(w, h);
   bounds = result.bounds;
+  scenery.layout(w, h, bounds.top, result.groundY, result.home.x);
   course.layout(bounds);
-  ball.setHome(result.home.x, result.home.y); // スタートはチャージ装置の上
-  // まだ打っていないときは装置の上に乗せる。打ったあとは窓の中に収める
+  ball.setHome(result.home.x, result.home.y); // スタートは地面の上の台の上
+  // まだ打っていないときは台の上に乗せる。打ったあとはコースの中に収める
   if (score.strokes === 0 && ball.state !== 'flying') ball.setCenter(ball.homeX, ball.homeY);
   else ball.keepInside(bounds);
   if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
-  if (phase === 'scorecard') cockpit.showScorecard(score);
+  if (phase === 'scorecard') hud.showScorecard(score);
 }
 layout();
 app.renderer.on('resize', layout);
 
 function updateHoleInfo() {
-  cockpit.setHoleInfo(score.holeNumber, score.par, score.strokes);
+  hud.setHoleInfo(score.holeNumber, score.par, score.strokes);
 }
 
-// 今のホールを、チャージ装置の上から始める
+// 今のホールを、スタートの台の上から始める
 function startHole() {
   course.loadHole(score.holeIndex);
   charge.reset();
@@ -129,9 +129,9 @@ function startHole() {
   phase = 'play';
   nextMsLeft = 0;
   introMsLeft = CONFIG.course.holeIntroMs;
-  cockpit.hideScorecard();
-  cockpit.resetLastShot();
-  cockpit.showBanner(`HOLE ${score.holeNumber}`, `PAR ${score.par}`);
+  hud.hideScorecard();
+  hud.resetLastShot();
+  hud.showBanner(`HOLE ${score.holeNumber}`, `PAR ${score.par}`);
   updateHoleInfo();
 }
 
@@ -150,7 +150,7 @@ function finishHole() {
   introMsLeft = 0;
   const km = Math.floor(score.holeKm).toLocaleString('ja-JP');
   const next = score.isLastHole ? '3秒後にスコアカード' : '3秒後に次のホール';
-  cockpit.showBanner(
+  hud.showBanner(
     Score.label(score.strokes, score.par),
     `打数 ${score.strokes} / PAR ${score.par}　光の距離 ${km} km\n${next}`,
   );
@@ -159,8 +159,8 @@ function finishHole() {
 function goNext() {
   if (score.isLastHole) {
     phase = 'scorecard';
-    cockpit.hideBanner();
-    cockpit.showScorecard(score);
+    hud.hideBanner();
+    hud.showScorecard(score);
     return;
   }
   score.nextHole();
@@ -204,7 +204,7 @@ window.addEventListener('pointerdown', (e) => {
   if (!ball.fire(aimAngle, charge)) return;
   score.addStroke(charge.distanceKm);
   updateHoleInfo();
-  cockpit.setLastShot(charge.distanceKm, charge.stage.index + 1);
+  hud.setLastShot(charge.distanceKm, charge.stage.index + 1);
 });
 
 // 毎フレーム、実際の時刻から計算し直して表示する
@@ -215,7 +215,7 @@ app.ticker.add((ticker) => {
   ball.update(now, charge);
   ball.move(dtMs, bounds, course, now);
   course.update(now, dtMs);
-  cockpit.animate(dtMs); // 惑星をゆっくり回す
+  scenery.update(dtMs); // 雲を流す
 
   // 動く障害物が、止まっているボールにぶつかったら押しのける
   if (ball.state === 'idle' || ball.state === 'charging' || ball.state === 'aiming') {
@@ -228,7 +228,7 @@ app.ticker.add((ticker) => {
   if (phase === 'play' && ball.state === 'goal') finishHole();
   if (introMsLeft > 0) {
     introMsLeft -= dtMs;
-    if (introMsLeft <= 0 && phase === 'play') cockpit.hideBanner();
+    if (introMsLeft <= 0 && phase === 'play') hud.hideBanner();
   }
   if (phase === 'holeDone') {
     nextMsLeft -= dtMs;
@@ -237,9 +237,7 @@ app.ticker.add((ticker) => {
 
   // 演出はボールについていく。飛んでいる間は弾いた場所に残る
   if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
-  effect.update(dtMs, ball.effectMode, charge.distanceKm, ball.color);
+  effect.update(dtMs, ball.effectMode, charge.distanceKm);
   drawAim();
-  // チャージの演出はボールのある場所で起こる。装置はボールが乗っているときだけ光る
-  const onDevice = Math.hypot(ball.centerX - ball.homeX, ball.centerY - ball.homeY) < 1;
-  cockpit.update(now, charge, ball.effectMode, ball.color, onDevice);
+  hud.update(now, charge);
 });

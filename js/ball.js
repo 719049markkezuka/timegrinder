@@ -1,60 +1,17 @@
 import { CONFIG } from './config.js';
 import { stageAt } from './charge.js';
+import { THEME } from './theme.js';
+import { P, INK, PAPER, snap, dotCircle } from './pixel.js';
 
-// 2つの色を t（0〜1）の割合で混ぜる
-export function mixColor(a, b, t) {
-  const ch = (c, shift) => (c >> shift) & 0xff;
-  const m = (shift) => Math.round(ch(a, shift) + (ch(b, shift) - ch(a, shift)) * t);
-  return (m(16) << 16) | (m(8) << 8) | m(0);
-}
-
-// 段階と段階の中の割合から、今の色を求める（淡い色 → 濃い色）
-export function stageColor(index, progress) {
-  const stage = CONFIG.chargeStages[index];
-  return mixColor(stage.lightColor, stage.deepColor, progress);
-}
-
-// 中心が白く、外側ほど color になる放射状グラデーションを、重ねた円で描く
-// alphaAt(t) で外側ほど薄くすることもできる（t は 0 = 中心、1 = 外側）
-export function drawRadialGradient(g, radius, color, alphaAt = () => 1) {
-  const { rings, whiteCore } = CONFIG.gradient;
-  g.clear();
-  for (let i = rings; i >= 1; i--) {
-    const t = i / rings;
-    const toColor = Math.max(0, (t - whiteCore) / (1 - whiteCore));
-    g.circle(0, 0, radius * t).fill({ color: mixColor(0xffffff, color, toColor), alpha: alphaAt(t) });
-  }
-}
-
-// ボールの表示とチャージ演出
-// 時間は performance.now() と charge.js の値から計算し、フレーム数では数えない
+// ボール：白黒のドット絵。操作の状態の切り替えと、動き（摩擦、跳ね返り、ゴール）もここ
+// 時間は performance.now() と ticker の deltaMS から計算し、フレーム数では数えない
 export class Ball {
   constructor() {
     this.view = new PIXI.Container();
-    this.centerX = 0;
-    this.centerY = 0;
-
-    // 段階が上がった瞬間の光の輪（ボールの後ろ）
-    this.glow = new PIXI.Graphics()
-      .circle(0, 0, CONFIG.ball.radius * CONFIG.stageFlash.glowRadiusScale)
-      .fill(0xffffff);
-    this.glow.alpha = 0;
-    this.view.addChild(this.glow);
-
-    // ボール本体（中心が白く、外側ほど段階の色の放射状グラデーション）
     this.body = new PIXI.Graphics();
     this.view.addChild(this.body);
-
-    // まわりを回る光の粒
-    this.particles = new PIXI.Container();
-    for (let i = 0; i < CONFIG.particles.count; i++) {
-      const p = new PIXI.Graphics()
-        .circle(0, 0, CONFIG.particles.radius)
-        .fill(CONFIG.particles.color);
-      this.particles.addChild(p);
-    }
-    this.particles.visible = false;
-    this.view.addChild(this.particles);
+    this.centerX = 0;
+    this.centerY = 0;
 
     this.vx = 0; // 速さ（px/秒）
     this.vy = 0;
@@ -62,26 +19,21 @@ export class Ball {
     // 操作の状態：'idle'（待機）、'charging'（チャージ）、'aiming'（狙う）、'flying'（飛んでいる）
     // 'goal' はゴールしたあと（R キーでやり直すまで操作できない）
     this.state = 'idle';
-    this.homeX = 0; // スタートの位置（チャージ装置の上）
+    this.homeX = 0; // スタートの位置（スタートの台の上）
     this.homeY = 0;
     this.glide = null; // ゴールのゲートへ吸い込まれる動き
 
     this.stageIndex = 0;
-    this.color = stageColor(0, 0); // 今の色（段階の中の濃さを含む）
-    this.flashStartTime = null;
-    this.setColor(this.color);
+    this.flashStartTime = null; // 段階が上がった瞬間（白黒を反転させる）
+    this.look = null; // 今の描き方（変わったときだけ描き直す）
+    this.draw('solid');
   }
 
+  // 当たり判定は細かい位置のまま。表示だけ格子にそろえ、ドット単位でカクッと動かす
   setCenter(x, y) {
     this.centerX = x;
     this.centerY = y;
-    this.view.position.set(x, y);
-  }
-
-  setColor(color) {
-    this.color = color;
-    drawRadialGradient(this.body, CONFIG.ball.radius, color);
-    this.glow.tint = color;
+    this.view.position.set(snap(x), snap(y));
   }
 
   get isMoving() {
@@ -245,61 +197,55 @@ export class Ball {
 
   // 毎フレーム呼ぶ。now は performance.now()
   update(now, charge) {
-    this.updateStage(now, charge.distanceKm);
-    this.updateShake(charge);
-    this.updateParticles(now, charge);
-    this.updateFlash(now);
-  }
-
-  // 段階が上がった瞬間は、次の段階の淡い色から始まる
-  updateStage(now, distanceKm) {
-    const { index, progress } = stageAt(distanceKm);
-    if (index > this.stageIndex) this.flashStartTime = now; // 上がった瞬間だけ光る
+    // 段階が上がった瞬間を覚える（段階の切り替えは charge.js の光の距離で決まる）
+    const { index } = stageAt(charge.distanceKm);
+    if (index > this.stageIndex) this.flashStartTime = now;
     this.stageIndex = index;
-    const color = stageColor(index, progress);
-    if (color !== this.color) this.setColor(color);
+
+    const flashing = this.flashStartTime !== null && now - this.flashStartTime < CONFIG.stageFlash.durationMs;
+    if (!flashing) this.flashStartTime = null;
+
+    // チャージ中は、ぬりつぶしとふちだけを交互に点滅させる。チャージが進むほど速く
+    let look = 'solid';
+    if (flashing) {
+      look = 'invert';
+    } else if (charge.isCharging) {
+      const { slow, fast } = THEME.ball.blinkMs;
+      const progress = Math.min(1, charge.distanceKm / CONFIG.shake.fullAtKm);
+      const period = slow + (fast - slow) * progress;
+      const t = (now - charge.startTime) % period;
+      look = t < period / 2 ? 'solid' : 'ring';
+    }
+    this.draw(look);
+    this.updateShake(charge);
   }
 
-  // チャージが進むほど大きく震える。離したら止める
+  // ボールを描く：'solid'（黒）、'ring'（ふちだけ）、'invert'（白と黒を反転）
+  draw(look) {
+    if (look === this.look) return;
+    this.look = look;
+    const r = CONFIG.ball.radius;
+    const g = this.body.clear();
+    if (look === 'solid') {
+      dotCircle(g, 0, 0, r, INK);
+    } else if (look === 'ring') {
+      dotCircle(g, 0, 0, r, INK, { mode: 'ring', thickness: 1 });
+    } else {
+      // 反転：ひとまわり大きい黒い円の中に、白い円
+      dotCircle(g, 0, 0, r + P * 2, INK);
+      dotCircle(g, 0, 0, r - P, PAPER);
+    }
+  }
+
+  // チャージが進むほど大きく震える。震えもドット単位。離したら止める
   updateShake(charge) {
-    const body = this.body;
     if (!charge.isCharging) {
-      body.position.set(0, 0);
+      this.body.position.set(0, 0);
       return;
     }
-    const { minPx, maxPx, fullAtKm } = CONFIG.shake;
-    const progress = Math.min(1, charge.distanceKm / fullAtKm);
-    const amount = minPx + (maxPx - minPx) * progress;
-    body.position.set(
-      (Math.random() * 2 - 1) * amount,
-      (Math.random() * 2 - 1) * amount,
-    );
-  }
-
-  // 押し始めてからの実際の時間で、粒の角度を決める。離したら消す
-  updateParticles(now, charge) {
-    this.particles.visible = charge.isCharging;
-    if (!charge.isCharging) return;
-
-    const { count, orbitRadius, revolutionsPerSec } = CONFIG.particles;
-    const seconds = (now - charge.startTime) / 1000;
-    const baseAngle = seconds * revolutionsPerSec * Math.PI * 2;
-    this.particles.children.forEach((p, i) => {
-      const angle = baseAngle + (i / count) * Math.PI * 2;
-      p.position.set(Math.cos(angle) * orbitRadius, Math.sin(angle) * orbitRadius);
-    });
-  }
-
-  // 段階が上がった瞬間から、実際の経過時間で光を弱めていく
-  updateFlash(now) {
-    const { durationMs, scale, glowAlpha } = CONFIG.stageFlash;
-    let t = 1; // 0 = 光り始め、1 = 光り終わり
-    if (this.flashStartTime !== null) {
-      t = Math.min(1, (now - this.flashStartTime) / durationMs);
-      if (t >= 1) this.flashStartTime = null;
-    }
-    const strength = 1 - t;
-    this.body.scale.set(1 + (scale - 1) * strength);
-    this.glow.alpha = glowAlpha * strength;
+    const progress = Math.min(1, charge.distanceKm / CONFIG.shake.fullAtKm);
+    const amount = Math.round(THEME.ball.shakeDots * progress + 0.4);
+    const pick = () => (Math.floor(Math.random() * (amount * 2 + 1)) - amount) * P;
+    this.body.position.set(pick(), pick());
   }
 }

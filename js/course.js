@@ -1,8 +1,10 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
+import { P, INK, PAPER, dotCircle, dotDashedRing, dotRotRect, dotLine, dotTriangle } from './pixel.js';
 
 // コース：9ホール分の障害物とゴールとパーのデータ、描画、当たり判定
-// スタートはどのホールも、チャージ装置の上（窓の下の中央）
+// スタートはどのホールも、スタートの台の上（画面の下の中央）
+// 描画は白黒のドット絵（js/pixel.js）
 //
 // データの書き方
 // - 位置（x, y）は窓の中の割合（0 = 左・上、1 = 右・下）
@@ -124,10 +126,10 @@ export class Course {
     this.view = new PIXI.Container();
     this.shapes = new PIXI.Graphics(); // 止まっている岩と壁
     this.movers = new PIXI.Graphics(); // 動く障害物（毎フレーム描き直す）
-    this.gateBody = new PIXI.Graphics(); // ゲートの輪（太い輪郭線つき）
-    this.lights = new PIXI.Graphics(); // ゲートの光と、当たったときの光（加算合成）
-    this.lights.blendMode = 'add';
-    this.view.addChild(this.shapes, this.movers, this.gateBody, this.lights);
+    this.gate = new PIXI.Graphics(); // ゴールのゲート（点線の輪と旗）
+    this.flashes = new PIXI.Graphics(); // 当たった障害物を白黒反転して描く
+    this.view.addChild(this.shapes, this.movers, this.gate, this.flashes);
+    this.gatePhase = null; // ゲートの点線の向き（変わったときだけ描き直す）
     this.holeIndex = 0;
     this.bounds = null;
     this.obstacles = [];
@@ -187,7 +189,7 @@ export class Course {
 
     const g = this.shapes.clear();
     for (const o of this.obstacles) if (!o.move) this.drawObstacle(g, o);
-    this.drawGateBody();
+    this.gatePhase = null;
   }
 
   // 動く障害物を、経過時間から位置と速さを計算して動かす
@@ -205,52 +207,50 @@ export class Course {
     }
   }
 
-  // 障害物：彩度の高い色、太い濃い輪郭線、上側のつや、下側の影（色は theme.js）
-  drawObstacle(g, o) {
-    const t = THEME.course;
-    const lw = t.outlineWidth;
+  // 障害物をドットで描く。invert = true で白黒を反転（当たった瞬間）
+  // 岩：ふち1ドットと、中にまばらな点
+  // 壁：黒くぬり、ねじの位置だけ白い点
+  // 動く障害物：太いふちと、ななめの縞
+  drawObstacle(g, o, invert = false) {
+    const fg = invert ? PAPER : INK;
+    const bg = invert ? INK : PAPER;
+    const mod = (n, k) => ((n % k) + k) % k;
+    const speckle = (ix, iy) => mod(iy, 2) === 0 && mod(ix + iy, 4) === 0;
+    const stripes = (ix, iy) => mod(ix + iy, 3) === 0;
     if (o.type === 'rock') {
-      // テラコッタの岩：影、つや、くぼみ、太い輪郭線
-      g.circle(o.x, o.y + lw, o.r).fill(t.rockOutline);
-      g.circle(o.x, o.y, o.r).fill(t.rock);
-      g.circle(o.x + o.r * 0.2, o.y + o.r * 0.22, o.r * 0.78).fill({ color: t.rockShadow, alpha: 0.55 });
-      g.circle(o.x - o.r * 0.32, o.y - o.r * 0.36, o.r * 0.32).fill({ color: t.rockLight, alpha: 0.75 });
-      g.circle(o.x - o.r * 0.4, o.y - o.r * 0.44, o.r * 0.12).fill({ color: 0xffffff, alpha: 0.55 });
-      g.circle(o.x + o.r * 0.3, o.y + o.r * 0.3, o.r * 0.17).fill({ color: t.rockShadow, alpha: 0.9 });
-      g.circle(o.x + o.r * 0.05, o.y + o.r * 0.55, o.r * 0.1).fill({ color: t.rockShadow, alpha: 0.9 });
-      g.circle(o.x, o.y, o.r).stroke({ width: o.move ? lw + 1 : lw, color: o.move ? t.mover : t.rockOutline });
+      dotCircle(g, o.x, o.y, o.r, bg);
+      dotCircle(g, o.x, o.y, o.r, fg, { mode: 'ring', thickness: o.move ? 2 : 1, pattern: o.move ? stripes : speckle });
       return;
     }
-    // 明るい青の金属の壁：下側の影、上側のつや、ねじ、太い輪郭線
-    const pts = this.wallCorners(o).flatMap((p) => [p.x, p.y]);
-    const long = Math.max(o.w, o.h);
-    const alongX = o.w >= o.h;
-    const thick = Math.min(o.w, o.h);
-    g.poly(pts.map((v, i) => (i % 2 === 1 ? v + lw : v))).fill(t.wallOutline);
-    g.poly(pts).fill(t.wall);
-    // つや：長い辺にそった明るい帯
-    const a1 = this.toWorld(o, alongX ? -o.w / 2 + 4 : -thick * 0.18, alongX ? -thick * 0.18 : -o.h / 2 + 4);
-    const b1 = this.toWorld(o, alongX ? o.w / 2 - 4 : -thick * 0.18, alongX ? -thick * 0.18 : o.h / 2 - 4);
-    g.moveTo(a1.x, a1.y).lineTo(b1.x, b1.y).stroke({ width: thick * 0.28, color: t.wallLight, alpha: 0.7, cap: 'round' });
-    const a2 = this.toWorld(o, alongX ? -o.w / 2 + 2 : thick * 0.3, alongX ? thick * 0.3 : -o.h / 2 + 2);
-    const b2 = this.toWorld(o, alongX ? o.w / 2 - 2 : thick * 0.3, alongX ? thick * 0.3 : o.h / 2 - 2);
-    g.moveTo(a2.x, a2.y).lineTo(b2.x, b2.y).stroke({ width: thick * 0.25, color: t.wallShadow, alpha: 0.8 });
-    for (const k of [-0.42, 0, 0.42]) {
-      const p = this.toWorld(o, alongX ? k * long : 0, alongX ? 0 : k * long);
-      g.circle(p.x, p.y, 2.5).fill(t.wallOutline);
+    if (o.move) {
+      dotRotRect(g, o, bg);
+      dotRotRect(g, o, fg, { mode: 'ring', pattern: stripes });
+      return;
     }
-    g.poly(pts).stroke({ width: o.move ? lw + 1 : lw, color: o.move ? t.mover : t.wallOutline });
+    // ねじ：壁の長い向きにそって、中心線の上に一定の間隔で白い点
+    const alongX = o.w >= o.h;
+    const spacing = P * 6;
+    const rivet = (ix, iy, lx, ly) => {
+      const a = alongX ? lx : ly;
+      const c = alongX ? ly : lx;
+      return Math.abs(c) < P * 0.75 && Math.abs(mod(a + spacing / 2, spacing) - spacing / 2) < P * 0.75;
+    };
+    dotRotRect(g, o, bg);
+    dotRotRect(g, o, fg, { pattern: (ix, iy, lx, ly) => !rivet(ix, iy, lx, ly) });
   }
 
-  // ゴールのゲートの輪：太い濃い輪郭線とミントの輪
-  drawGateBody() {
-    const t = THEME.course;
+  // ゴールのゲート：点線の輪（一定の間隔で点線が入れかわる）、内側の細い輪、旗
+  drawGate(phase) {
     const { x, y, r } = this.goal;
-    const g = this.gateBody.clear();
-    g.circle(x, y + 3, r).stroke({ width: 10, color: THEME.metal.outline });
-    g.circle(x, y, r).stroke({ width: 10, color: THEME.metal.outline });
-    g.circle(x, y, r).stroke({ width: 6, color: t.gate });
-    g.circle(x, y - 1.5, r).stroke({ width: 2, color: 0xffffff, alpha: 0.7 });
+    const t = THEME.gate;
+    const g = this.gate.clear();
+    dotDashedRing(g, x, y, r, INK, t.dashDots, phase);
+    dotCircle(g, x, y, r - P * 3, INK, { mode: 'ring', thickness: 1 });
+    // 旗：ゲートの中心に立つ棒と、三角の旗
+    const flag = t.flagDots * P;
+    const top = y - flag;
+    dotLine(g, x, top, x, y + flag * 0.4, INK);
+    dotTriangle(g, x + P, top, x + P + flag, top + flag * 0.3, x + P, top + flag * 0.6, INK);
   }
 
   // 壁の中の座標（中心からの位置）を、画面の位置に直す
@@ -356,54 +356,34 @@ export class Course {
   }
 
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
-  // 動く障害物を動かし、ゲートの光と、当たった障害物の光を描く
+  // 動く障害物を動かし、ゲートの点線と、当たった障害物の反転を描く
   update(now, dtMs) {
-    const c = CONFIG.course;
     this.moveObstacles(dtMs / 1000);
     const m = this.movers.clear();
     for (const o of this.obstacles) if (o.move) this.drawObstacle(m, o);
 
-    const g = this.lights.clear();
-
-    // ゲート：ゆっくり脈打つ光と、輪のまわりを回る4つのきらめき
+    // ゲートの点線は、実際の時間で一定の間隔ごとに入れかわる
     if (this.goal) {
-      const t = THEME.course;
-      const { x, y, r } = this.goal;
-      const pulse = 0.5 + 0.5 * Math.sin((now / 1000) * Math.PI * 2 * c.gatePulsePerSec);
-      g.circle(x, y, r * 0.9).fill({ color: t.gate, alpha: 0.1 + 0.08 * pulse });
-      g.circle(x, y, r + 8).stroke({ width: 16, color: t.gate, alpha: 0.18 + 0.12 * pulse });
-      for (let i = 0; i < 4; i++) {
-        const a = (now / 1000) * c.gateSpinPerSec * Math.PI * 2 + (i * Math.PI) / 2;
-        const sx = x + Math.cos(a) * r;
-        const sy = y + Math.sin(a) * r;
-        const s = 6 + 3 * pulse;
-        g.moveTo(sx - s, sy).lineTo(sx + s, sy).stroke({ width: 2, color: t.sparkle, alpha: 0.95 });
-        g.moveTo(sx, sy - s).lineTo(sx, sy + s).stroke({ width: 2, color: t.sparkle, alpha: 0.95 });
-        g.circle(sx, sy, 2.5).fill({ color: t.sparkle, alpha: 1 });
+      const phase = Math.floor(now / THEME.gate.blinkMs) % 2;
+      if (phase !== this.gatePhase) {
+        this.gatePhase = phase;
+        this.drawGate(phase);
       }
     }
 
-    // 当たった障害物を、実際の経過時間で弱まる光で一瞬光らせる
+    // 当たった障害物を、hitFlashMs のあいだ白黒反転して描く
+    const g = this.flashes.clear();
     for (const o of this.obstacles) {
       if (o.flashStart === null) continue;
-      const t = (now - o.flashStart) / c.hitFlashMs;
-      if (t >= 1) {
+      if (now - o.flashStart >= CONFIG.course.hitFlashMs) {
         o.flashStart = null;
         continue;
       }
-      const alpha = 1 - t;
-      if (o.type === 'rock') {
-        g.circle(o.x, o.y, o.r + 4).fill({ color: THEME.course.hit, alpha: 0.35 * alpha });
-        g.circle(o.x, o.y, o.r + 2).stroke({ width: 4, color: THEME.course.hit, alpha: 0.9 * alpha });
-      } else {
-        const pts = this.wallCorners(o).flatMap((p) => [p.x, p.y]);
-        g.poly(pts).fill({ color: THEME.course.hit, alpha: 0.35 * alpha });
-        g.poly(pts).stroke({ width: 4, color: THEME.course.hit, alpha: 0.9 * alpha });
-      }
+      this.drawObstacle(g, o, true);
     }
   }
 
-  // やり直し：光を消す
+  // やり直し：反転を消す
   reset() {
     for (const o of this.obstacles) o.flashStart = null;
   }
