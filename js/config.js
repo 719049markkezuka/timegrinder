@@ -18,7 +18,7 @@ export const CONFIG = {
   // 地球1周の長さ（km）
   earthCircumferenceKm: EARTH_CIRCUMFERENCE_KM,
 
-  // コックピット（js/cockpit.js）
+  // コックピット（js/cockpit.js）の配置と大きさ。色、線、文字は js/theme.js
   cockpit: {
     windowHeightRatio: 0.66, // 画面の高さのうち、窓が占める割合
     frameWidth: 22, // 窓の金属の枠の太さ（px）
@@ -26,15 +26,6 @@ export const CONFIG = {
     pillarWidth: 16, // 窓を区切る斜めの柱の太さ（px）
     pillarTopX: 0.33, // 柱の上の端の位置（画面の幅に対する割合。左の柱）
     pillarBottomX: 0.24, // 柱の下の端の位置（同上）
-
-    // 色：暗い紺と黒の金属
-    spaceColor: 0x02040b, // 窓の外の宇宙
-    starCount: 140, // 星の数
-    metalDark: 0x0a0f1a, // 金属のいちばん暗い色
-    metal: 0x141c2b, // 金属の色
-    metalLight: 0x26324a, // 金属のふち（光が当たるところ）
-    lineColor: 0x31415e, // 細い線の模様
-    accent: 0x5fd3ff, // 計器の水色
 
     // エネルギーをためる装置（ボールが乗る台）
     device: {
@@ -50,13 +41,6 @@ export const CONFIG = {
       maxWidth: 560, // いちばん大きいときの幅（px）
       widthRatio: 0.5, // 画面の幅に対する割合
       maxHeight: 170, // いちばん大きいときの高さ（px）
-      screenColor: 0x03080f, // 画面の暗い色
-      fontFamily: '"SF Mono", Menlo, Consolas, "Courier New", monospace',
-      labelSize: 11, // 項目名の文字の大きさ（px）
-      valueSize: 22, // 数字の文字の大きさ（px）
-      textColor: 0xd8f6ff, // 文字の色
-      glowColor: 0x5fd3ff, // 文字の光の色
-      glowBlur: 8, // 文字の光のにじみ
     },
 
     // 計器盤のランプ
@@ -64,13 +48,9 @@ export const CONFIG = {
       spacing: 18, // ランプの間隔（px）
       radius: 3.5, // ランプの半径（px）
       rows: 2, // 列の数
-      colors: [0x5fd3ff, 0xffb347, 0x6dff9e], // 待機中のランプの色
       periodMs: { min: 700, max: 3200 }, // 点滅の周期（ミリ秒）
       chargingSpeed: 2.5, // チャージ中は何倍速く点滅するか
     },
-
-    // 前のショットと縮尺の表示
-    infoSize: 12, // 文字の大きさ（px）
   },
 
   // ショット：ためた光の距離でボールを弾く
@@ -84,18 +64,10 @@ export const CONFIG = {
     maxStepPx: 6, // 当たり判定のため、1回に進む距離をこの長さ以下に分ける（px）
   },
 
-  // コース（障害物とゴールの位置と大きさは js/course.js）
+  // コース（障害物とゴールの位置と大きさは js/course.js、色は js/theme.js）
   course: {
     bounce: 0.8, // 障害物で跳ね返ったときに残る速さの割合
     hitFlashMs: 220, // 当たった障害物が光っている時間（ミリ秒）
-    hitColor: 0xbfefff, // 当たったときの光の色
-    rockColor: 0x3a3430, // 岩の色
-    rockShadow: 0x1e1a18, // 岩の影とくぼみの色
-    rockEdge: 0x6b5f55, // 岩のふち
-    wallColor: 0x1c2638, // 金属の壁の色
-    wallEdge: 0x4a5d80, // 金属の壁のふち
-    moverEdge: 0xffb347, // 動く障害物のふち（動くことがわかる色）
-    gateColor: 0x7dffcf, // ゴールのゲートの色
     gatePulsePerSec: 0.8, // ゲートが脈打つ速さ（回/秒）
     gateSpinPerSec: 0.25, // ゲートのまわりの光が回る速さ（回/秒）
     goalInset: 0.3, // ボールの中心が輪の内側にこれだけ（ボールの半径の何倍か）入ったらゴール
