@@ -38,4 +38,19 @@ export const CONFIG = {
   bars: {
     headroom: 1.15, // バーの右端の時間 ＝ 予想と実際の長いほう × この倍率
   },
+
+  // 遊び方の画面（js/howToPlay.js）の見本のアニメーション。時間はミリ秒
+  // 見本の数字は例として決めた値で、本物のスコアや平均点には記録しない
+  howToPlay: {
+    lookMs: 3000, // 1. コースを見る場面の長さ
+    inputMs: 3000, // 2. 時間を入力する場面の長さ
+    resultMs: 5500, // 3. 答え合わせと点数の場面の長さ
+    loopGapMs: 1000, // 3 の場面が終わってから、1 に戻るまでのあき
+    typeStartMs: 500, // 2 の場面に入ってから、1文字目を打つまで
+    typeIntervalMs: 320, // 1文字ずつ打つ間隔
+    enterAtMs: 2200, // 2 の場面に入ってから、Enter を押すまで
+    revealDelayMs: 200, // 2本のバーが止まってから、点数の演出を始めるまで
+    examplePrediction: '3.25', // 見本で打ち込む予想（秒）
+    examplePoints: '92.50', // 見本の点数
+  },
 };

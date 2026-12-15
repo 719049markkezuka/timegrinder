@@ -160,6 +160,7 @@ export const THEME = {
   button: {
     start: { width: 260, height: 74, textSize: 40, color: 'green' },
     back: { width: 200, height: 54, textSize: 28, color: 'blue' },
+    next: { width: 260, height: 74, textSize: 40, color: 'green' }, // 遊び方の画面の NEXT（START と同じ）
     radius: 22, // 角の丸さ（px）
     outline: 0x22285e, // 縁取り
     outlineWidth: 5,
@@ -172,6 +173,34 @@ export const THEME = {
     hoverScale: 1.07, // マウスを乗せたときの大きさ
     pressPx: 6, // 押したときに沈む深さ（px）
     easeMs: 70, // 大きさや沈み方が目標に近づく速さ（ミリ秒。小さいほど速い）
+  },
+
+  // 遊び方の画面（js/howToPlay.js）
+  howToPlay: {
+    heading: 'HOW TO PLAY', // 見出し（ロゴと同じ文字を小さく）
+    headingScale: 0.42, // ロゴの文字の大きさに対する倍率
+    headingTilt: 0.06, // 1文字ずつの傾き（ラジアン）
+    demoScreen: { width: 1100, height: 720 }, // 見本のゲーム画面を作るときの大きさ（px）。これを縮めて出す
+    demoRadius: 18, // 見本の画面の角の丸さ（px）
+    demoRim: 0x8c9ad0, // 見本の画面のふち
+    demoRimWidth: 4,
+    demoShadow: 0x141b3a, // 見本の画面の下の影
+    demoShadowOffset: 6,
+    flash: 0xffffff, // Enter を押したときに帯を光らせる色
+    flashAlpha: 0.6,
+    flashMs: 350, // 光が消えるまで（ミリ秒）
+    dotRadius: 19, // 1・2・3 の丸い印の半径（px）
+    dotGap: 70, // 印の中心どうしの間（px）
+    dotOn: 'yellow', // 今の場面の印の色（theme.js の blocks の名前）
+    dotOff: 0x2a3566, // ほかの印の色
+    dotOffText: 0x7f8cc0,
+    dotOutline: 0x22285e,
+    dotOutlineWidth: 4,
+    dotLine: 0x56679e, // 印をつなぐ線
+    captionSize: 26, // 説明文の大きさ（px）
+    captions: ['コースと、ボールの速さを見る', 'ゴールまでの時間を予想して入力', '近いほど高得点（100点満点）'],
+    margin: 18, // 画面の上と下のすき間（px）
+    gap: 14, // 部品どうしのすき間（px）
   },
 
   // 速さの見本の盤面

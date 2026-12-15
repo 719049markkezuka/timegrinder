@@ -20,7 +20,7 @@ function letterStyle(fill, stroke) {
 }
 
 // 縁取りつきの文字を一度描いて、実際に色のついている範囲を、文字の位置（0, 0）からの px で測る
-function measureLetter(renderer, ch) {
+export function measureLetter(renderer, ch) {
   const t = THEME.title;
   const m = t.outlineWidth * 2 + t.depthOffset;
   const c = new PIXI.Container();
@@ -52,7 +52,7 @@ function measureLetter(renderer, ch) {
 
 // ロゴの1文字：厚みの影、本体、下側の影、上側のつやを1つの Container にまとめる
 // つやと影は、本体と同じ文字をマスクで上と下だけ見せる。傾き、落下、はずみはこの Container にかける
-class LogoLetter extends PIXI.Container {
+export class LogoLetter extends PIXI.Container {
   constructor(ch, colors, ref, size) {
     super();
     const t = THEME.title;
