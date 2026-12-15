@@ -5,6 +5,7 @@ import { Course, HOLES } from './course.js';
 import { Hud } from './hud.js';
 import { Sample } from './sample.js';
 import { Prediction, Score } from './score.js';
+import { ScoreReveal } from './scoreReveal.js';
 import { THEME } from './theme.js';
 
 // ゴールまでの時間予想ゲーム
@@ -42,7 +43,7 @@ async function loadFonts() {
 }
 await loadFonts();
 
-// 奥から：背景 → コースの盤面 → ボール → 向きの矢印 → 速さの見本 → 文字の表示と帯 → 帯のバー → スコアカード
+// 奥から：背景 → コースの盤面 → ボール → 向きの矢印 → 速さの見本 → 文字の表示と帯 → 帯のバー → 点数の演出 → スコアカード
 const background = new PIXI.Graphics();
 const course = new Course();
 const ball = new Ball();
@@ -50,7 +51,9 @@ const arrow = new PIXI.Graphics();
 const sample = new Sample();
 const bars = new Bars();
 const hud = new Hud();
+const reveal = new ScoreReveal(app.renderer); // 点数の演出（フォントの読み込みのあとに作る）
 app.stage.addChild(background, course.view, ball.view, arrow, sample.view, hud.view, bars.view);
+app.stage.addChild(reveal.view); // 点数の演出
 app.stage.addChild(hud.scorecard); // スコアカードはいちばん手前
 
 // 背景：落ち着いた紺の、ごく弱い縦のグラデーション（細い横の帯を少しずつ色を変えて重ねる）
@@ -69,11 +72,12 @@ function drawBackground(w, h) {
 const prediction = new Prediction();
 const score = new Score(HOLES.length);
 
-// 進み方：'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（結果を出して次を待つ）
-//         → … → 'scorecard'（9ホールの結果）
+// 進み方：'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（予想、実際、差を帯に出す）
+//         → 'reveal'（点数の演出）→ 'after'（すべての桁が止まって、次を待つ）→ … → 'scorecard'（9ホールの結果）
 let phase = 'input';
 let introMsLeft = 0; // 「HOLE」の知らせを出しておく残り時間（ミリ秒）
-let nextMsLeft = 0; // 次のホールへ進むまでの残り時間（ミリ秒）
+let nextMsLeft = 0; // 次の段階へ進むまでの残り時間（ミリ秒）
+let lastResult = null; // 今のホールの結果（score.js で計算した値）
 let predicted = null; // 送信した予想（秒）
 let launchPending = false; // 送信した。次のフレームでボールを動かし始める
 let launchTime = 0; // ボールが動き始めた瞬間の performance.now()
@@ -89,6 +93,7 @@ function layout() {
   course.layout(areas.course, areas.scale);
   sample.layout(areas.lane, areas.scale);
   bars.layout(areas.bars);
+  reveal.layout(w, h);
 }
 
 // 今のホールを、予想の入力から始める
@@ -106,6 +111,7 @@ function startHole() {
   nextMsLeft = 0;
   introMsLeft = CONFIG.course.holeIntroMs;
   arrowMs = 0;
+  reveal.hide();
   hud.hideScorecard();
   hud.setHole(score.holeNumber);
   hud.setAverage(score.average);
@@ -130,13 +136,12 @@ function submit() {
   hud.showRunning(predicted);
 }
 
-// 2本のバーが止まった：結果を記録して出し、3秒後に次へ
+// 2本のバーが止まった：結果を記録して、予想、実際、差を帯に出す。1秒後に点数の画面へ
 function finishHole() {
-  const result = score.record(predicted, actual);
+  lastResult = score.record(predicted, actual);
   phase = 'result';
-  nextMsLeft = CONFIG.course.nextHoleMs;
-  hud.setAverage(score.average);
-  hud.showResult(result, score.isLastHole ? '3秒後にスコアカード' : '3秒後に次のホール');
+  nextMsLeft = CONFIG.course.revealDelayMs;
+  hud.showResult(lastResult);
   // 前もって求めた時間と、実際に測った時間のずれ（確認用）
   console.log(`HOLE ${score.holeNumber}：前もって求めた時間 ${course.expected.seconds.toFixed(3)} 秒、実際 ${actual.toFixed(3)} 秒`);
 }
@@ -244,6 +249,23 @@ app.ticker.add((ticker) => {
   }
   if (phase === 'result') {
     nextMsLeft -= dtMs;
-    if (nextMsLeft <= 0) goNext();
+    if (nextMsLeft <= 0) {
+      // 点数の画面：score.js で計算した点数を、そのままの文字で出す
+      phase = 'reveal';
+      reveal.start(Score.format(lastResult.points), score.holeNumber);
+    }
+  }
+  if (reveal.update(dtMs)) {
+    // すべての桁が止まった：ここで平均点を更新し、2秒後に次へ
+    hud.setAverage(score.average);
+    phase = 'after';
+    nextMsLeft = CONFIG.course.afterRevealMs;
+  }
+  if (phase === 'after') {
+    nextMsLeft -= dtMs;
+    if (nextMsLeft <= 0) {
+      reveal.hide();
+      goNext();
+    }
   }
 });

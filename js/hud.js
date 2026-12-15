@@ -4,7 +4,7 @@ import { THEME } from './theme.js';
 import { makeText, bandText, drawBand, drawBoard } from './gloss.js';
 
 // 画面の配置（上の表示 → コースの盤面 → 帯 → 速さの見本の盤面）と、
-// 上の表示（ホール番号と平均点のバッジ）、盤面の下の帯（入力、答え合わせ、結果）、スコアカード
+// 上の表示（ホール番号と平均点のバッジ）、盤面の下の帯（入力、答え合わせ、予想・実際・差）、スコアカード
 
 const HINT = '数字と . で入力　Backspace で1文字消す　Enter で送信　R でやり直し';
 
@@ -32,8 +32,7 @@ export class Hud {
       color: THEME.sample.captionColor, anchorX: 0.5, anchorY: 1,
     });
     this.summaryText = bandText('', THEME.size.bandSmall + 4, THEME.band.textColor, 0, 0.5); // 予想、実際、差
-    this.pointsText = bandText('', THEME.size.band, THEME.band.accent, 1, 0.5); // 点数
-    this.view.addChild(this.band, this.mainText, this.hintText, this.summaryText, this.pointsText);
+    this.view.addChild(this.band, this.mainText, this.hintText, this.summaryText);
     this.inputKey = null;
 
     // スコアカード
@@ -96,7 +95,6 @@ export class Hud {
     this.hintText.position.set(band.x + band.w / 2, band.y + band.h - 6);
     fitWidth(this.hintText, band.w - 40);
     this.summaryText.position.set(band.x + 20, band.y + 28);
-    this.pointsText.position.set(band.x + band.w - 20, band.y + 28);
     this.inputKey = null;
 
     if (this.scorecard.visible && this.lastScore) this.showScorecard(this.lastScore);
@@ -125,7 +123,6 @@ export class Hud {
     this.mainText.visible = true;
     this.hintText.visible = true;
     this.summaryText.visible = false;
-    this.pointsText.visible = false;
   }
 
   // 入力中：「ゴールまで何秒？ 3.25| 秒」。カーソルは実際の時間で点滅する
@@ -141,7 +138,6 @@ export class Hud {
     this.mainText.visible = true;
     this.hintText.visible = true;
     this.summaryText.visible = false;
-    this.pointsText.visible = false;
   }
 
   // 答え合わせ中：予想だけを出し、下にバー
@@ -151,19 +147,15 @@ export class Hud {
     this.hintText.visible = false;
     this.summaryText.text = `予想 ${Score.format(predicted)} 秒`;
     this.summaryText.visible = true;
-    this.pointsText.visible = false;
   }
 
-  // 結果：予想、実際、差と、点数
-  showResult(result, nextLabel) {
+  // 結果：予想、実際、差（点数は js/scoreReveal.js の点数の画面で出す）
+  showResult(result) {
     this.mode = 'result';
     this.summaryText.text = `予想 ${Score.format(result.predicted)}　実際 ${Score.format(result.actual)}　差 ${Score.formatDiff(result.diff)} 秒`;
-    this.pointsText.text = `${Score.format(result.points)} 点`;
-    this.pointsText.visible = true;
-    fitWidth(this.summaryText, this.areas.band.w - this.pointsText.width - 60);
+    fitWidth(this.summaryText, this.areas.band.w - 40);
     this.summaryText.visible = true;
-    this.hintText.text = nextLabel;
-    this.hintText.visible = true;
+    this.hintText.visible = false;
   }
 
   // ---- スコアカード ----
