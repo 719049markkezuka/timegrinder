@@ -89,3 +89,84 @@ export function drawBand(g, x, y, w, h) {
   g.roundRect(x, y, w, h, t.radius).fill({ color: t.fill, alpha: t.alpha });
   g.roundRect(x, y, w, h, t.radius).stroke({ width: 2, color: t.rim, alpha: t.rimAlpha });
 }
+
+// ごく弱い縦のグラデーション（細い横の帯を少しずつ色を変えて重ねる）
+export function drawVerticalGradient(g, w, h, top, bottom, steps = 48) {
+  const mix = (a, b, t) => Math.round(a + (b - a) * t);
+  g.clear();
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    const color = (mix(top >> 16, bottom >> 16, t) << 16) | (mix((top >> 8) & 255, (bottom >> 8) & 255, t) << 8) | mix(top & 255, bottom & 255, t);
+    g.rect(0, (h * i) / steps, w, h / steps + 1).fill(color);
+  }
+}
+
+// ブロックと同じ質感の、角の丸い横長のボタン
+// 上が明るく下が暗い面、太い縁取り、下に厚みの影。マウスを乗せると少し大きくなり、押すと少し沈む
+// 大きさと沈み方は update(dtMs) で、ticker の経過時間に合わせて目標に近づける
+export class BlockButton extends PIXI.Container {
+  // kind：theme.js の button.start か button.back。onClick：押して離したときに呼ぶ
+  constructor(label, kind, onClick) {
+    super();
+    const t = THEME.button;
+    this.kind = kind;
+    this.onClick = onClick;
+    this.depthG = new PIXI.Graphics(); // 下の厚みの影（動かない）
+    this.top = new PIXI.Container(); // 面と文字（押すと沈む）
+    this.faceG = new PIXI.Graphics();
+    this.text = makeText(label, kind.textSize, {
+      weight: THEME.font.heavy,
+      stroke: { color: t.textOutline, width: t.textOutlineWidth },
+      anchorX: 0.5,
+      anchorY: 0.5,
+    });
+    this.top.addChild(this.faceG, this.text);
+    this.addChild(this.depthG, this.top);
+    this.draw();
+
+    this.hovered = false;
+    this.pressed = false;
+    this.scaleNow = 1;
+    this.sinkNow = 0;
+    this.eventMode = 'static';
+    this.cursor = 'pointer';
+    this.hitArea = new PIXI.Rectangle(0, 0, kind.width, kind.height + t.depthPx);
+    this.on('pointerover', () => { this.hovered = true; });
+    this.on('pointerout', () => { this.hovered = false; this.pressed = false; });
+    this.on('pointerdown', () => { this.pressed = true; });
+    this.on('pointerupoutside', () => { this.pressed = false; });
+    this.on('pointerup', () => {
+      if (!this.pressed) return;
+      this.pressed = false;
+      if (this.onClick) this.onClick();
+    });
+  }
+
+  draw() {
+    const t = THEME.button;
+    const { width: w, height: h } = this.kind;
+    const colors = THEME.blocks[this.kind.color];
+    const r = t.radius;
+    this.depthG.clear().roundRect(0, t.depthPx, w, h, r).fill(t.depth);
+    const g = this.faceG.clear();
+    g.roundRect(0, 0, w, h, r).fill(colors.dark);
+    g.roundRect(0, 0, w, h * (1 - t.shade), r).fill(colors.face);
+    g.roundRect(t.outlineWidth, t.outlineWidth, w - t.outlineWidth * 2, h * t.gloss, r * 0.7).fill(colors.light);
+    g.roundRect(0, 0, w, h, r).stroke({ width: t.outlineWidth, color: t.outline, alignment: 1 });
+    this.text.position.set(w / 2, h / 2);
+    // 拡大は真ん中を中心にする
+    this.pivot.set(w / 2, (h + t.depthPx) / 2);
+  }
+
+  // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
+  update(dtMs) {
+    const t = THEME.button;
+    const k = 1 - Math.exp(-dtMs / t.easeMs);
+    const scaleTarget = this.hovered ? t.hoverScale : 1;
+    const sinkTarget = this.pressed ? t.pressPx : 0;
+    this.scaleNow += (scaleTarget - this.scaleNow) * k;
+    this.sinkNow += (sinkTarget - this.sinkNow) * k;
+    this.scale.set(this.scaleNow);
+    this.top.y = this.sinkNow;
+  }
+}

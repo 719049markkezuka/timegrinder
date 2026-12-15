@@ -129,6 +129,51 @@ export const THEME = {
     shakeStepMs: 30, // 震えの向きを変える間隔（ミリ秒）
   },
 
+  // スタート画面（js/startScreen.js）
+  title: {
+    lines: ['TIME', 'GUESSER'], // ロゴの文字（上の段、下の段）
+    size: 128, // ロゴの文字の大きさ（px）
+    colors: ['cyan', 'blue', 'red', 'yellow', 'green'], // 1文字ずつ順番に使うブロックの色（blocks の名前）
+    outline: 0x22285e, // 太い濃い紺の縁取り
+    outlineWidth: 16,
+    depth: 0x121638, // 少し下にずらした厚みの影
+    depthOffset: 11, // 厚みの影のずれ（px）
+    glossPart: 0.4, // つや（ブロックの light の色）を重ねる範囲（上からの割合）
+    shadePart: 0.3, // 影（ブロックの dark の色）を重ねる範囲（下からの割合）
+    letterGap: -6, // 文字と文字のすき間（px）。マイナスで縁取りを少し重ねる
+    lineGap: 6, // 上の段と下の段のすき間（px）
+    tiltMax: 0.09, // 1文字ずつの傾きのばらつき（ラジアン）
+    liftMax: 9, // 1文字ずつの高さのばらつき（px）
+    dropPx: 700, // 落ちてくる高さ（px）
+    letterDelayMs: 85, // となりの文字が落ち始めるまでの間（ミリ秒）
+    fallMs: 380, // 落ちてくる時間（ミリ秒）
+    bounceMs: 420, // 着地してはずむ時間（ミリ秒）
+    bouncePx: 26, // はずむ高さ（px）
+    squash: 0.14, // 着地の瞬間につぶれる割合
+    floatPx: 8, // ふわふわ上下に動く幅（px）
+    floatPeriodMs: 2400, // ふわふわの1往復の時間（ミリ秒）
+    logoY: 0.4, // ロゴの中心の高さ（画面の高さに対する割合）
+    buttonY: 0.78, // ボタンの中心の高さ（画面の高さに対する割合）
+  },
+
+  // ブロックと同じ質感のボタン（START、TITLE）
+  button: {
+    start: { width: 260, height: 74, textSize: 40, color: 'green' },
+    back: { width: 200, height: 54, textSize: 28, color: 'blue' },
+    radius: 22, // 角の丸さ（px）
+    outline: 0x22285e, // 縁取り
+    outlineWidth: 5,
+    depth: 0x121638, // 下の厚みの影
+    depthPx: 9, // 厚みの影の高さ（px）
+    gloss: 0.42, // 上側のつや（ブロックの light の色）の範囲
+    shade: 0.26, // 下側の影（ブロックの dark の色）の範囲
+    textOutline: 0x22285e, // 文字の縁取り
+    textOutlineWidth: 7,
+    hoverScale: 1.07, // マウスを乗せたときの大きさ
+    pressPx: 6, // 押したときに沈む深さ（px）
+    easeMs: 70, // 大きさや沈み方が目標に近づく速さ（ミリ秒。小さいほど速い）
+  },
+
   // 速さの見本の盤面
   sample: {
     tick: 0x56679e, // 目盛りの色
