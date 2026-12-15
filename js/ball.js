@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
-import { INK, snap, dotCircle } from './pixel.js';
+import { drawBall } from './gloss.js';
 
-// ボール：白黒のドット絵。決まった向きへ一定の速さで動き、コースの枠と障害物で跳ね返る
+// ボール：つやのある白い丸。決まった向きへ一定の速さで動き、コースの枠と障害物で跳ね返る
 // 位置と速さは「コースの単位」で持ち、描くときだけ画面の px に直す
 // 動きは ticker の経過時間（deltaMS）をためて、CONFIG.motion.stepMs ごとに細かく分けて進める
 // （ゴールまでの時間を前もって求めるときと同じ計算なので、同じ道すじをたどる）
@@ -80,14 +80,14 @@ export class Ball {
     if (t >= 1) this.glide = null;
   }
 
-  // 画面に描く。位置は格子にそろえ、ドット単位でカクッと動かす
+  // 画面に描く
   draw(course) {
     const r = CONFIG.ball.radius * course.scale;
     if (r !== this.drawnRadius) {
       this.drawnRadius = r;
-      dotCircle(this.body.clear(), 0, 0, r, INK);
+      drawBall(this.body.clear(), r);
     }
     const p = course.toScreen(this.x, this.y);
-    this.view.position.set(snap(p.x), snap(p.y));
+    this.view.position.set(p.x, p.y);
   }
 }

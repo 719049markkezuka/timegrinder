@@ -4,10 +4,8 @@ import { Bars } from './bars.js';
 import { Course, HOLES } from './course.js';
 import { Hud } from './hud.js';
 import { Sample } from './sample.js';
-import { Scenery } from './scenery.js';
 import { Prediction, Score } from './score.js';
 import { THEME } from './theme.js';
-import { P, INK, dotLine, dotTriangle } from './pixel.js';
 
 // ゴールまでの時間予想ゲーム
 // 1. コースを見て、ボールがゴールに着くまでの秒数を予想し、数字で入力して Enter で送信する
@@ -15,14 +13,11 @@ import { P, INK, dotLine, dotTriangle } from './pixel.js';
 // 3. 2本とも止まったら、予想、実際、差、点数を出し、3秒後に次のホールへ
 
 // PixiJS アプリを画面いっぱいに作る
-// ドット絵なので、なめらかにする処理（アンチエイリアス）は使わず、拡大はニアレストネイバー
-PIXI.TextureSource.defaultOptions.scaleMode = 'nearest';
 const app = new PIXI.Application();
 await app.init({
-  background: THEME.colors.paper,
+  background: THEME.background.bottom,
   resizeTo: window,
-  antialias: false,
-  roundPixels: true,
+  antialias: true,
   resolution: window.devicePixelRatio || 1,
   autoDensity: true,
 });
@@ -30,31 +25,46 @@ document.body.appendChild(app.canvas);
 // フレームの間があいても deltaMS を切りつめない（ボールとバーが実際の時間からおくれないように）
 app.ticker.minFPS = 0;
 
-// ドットの Web フォント（index.html で読み込む DotGothic16）が使えるようになるまで待ってから、PixiJS で文字を描く
+// 太く丸みのある Web フォント（index.html で読み込む M PLUS Rounded 1c）が使えるようになるまで待ってから、PixiJS で文字を描く
 // 日本語の字は使う字だけが読み込まれるので、画面に出す字をまとめて渡す
 // ネットにつながらないときでも始められるよう、待つのは最大 4 秒
-const FONT_SAMPLE = 'ゴールまで何秒？速さ予想実際差点数平均点合計の見本：このホールのボールと同じドット/秒目盛りの間隔コースで'
-  + '数字と.で秒数を入れるBackspaceで1文字消すEnterで送信Rでやり直し後に次スコアカード番から始める単位、／'
-  + 'HOLESCORECARD0123456789.+-';
+const FONT_SAMPLE = 'ゴールまで何秒？予想実際差点数平均点の速さ見本：コースボールと同じ'
+  + '数字と.で入力Backspaceで1文字消すEnterで送信Rでやり直し後に次ホールスコアカード番から始める単位、／'
+  + 'HOLESCORECARD0123456789.+-|';
 async function loadFonts() {
   if (!document.fonts) return;
+  const f = THEME.font;
   const wait = Promise.all([
-    document.fonts.load(`${THEME.size.label}px "DotGothic16"`, FONT_SAMPLE),
-    document.fonts.load(`${THEME.size.value}px "DotGothic16"`, FONT_SAMPLE),
+    document.fonts.load(`${f.weight} 20px "M PLUS Rounded 1c"`, FONT_SAMPLE),
+    document.fonts.load(`${f.heavy} 20px "M PLUS Rounded 1c"`, FONT_SAMPLE),
   ]).catch(() => {});
   await Promise.race([wait, new Promise((resolve) => setTimeout(resolve, 4000))]);
 }
 await loadFonts();
 
-// 奥から：飾り → コース → ボール → 向きの矢印 → 速さの見本 → バー → 文字の表示
-const scenery = new Scenery();
+// 奥から：背景 → コースの盤面 → ボール → 向きの矢印 → 速さの見本 → 文字の表示と帯 → 帯のバー → スコアカード
+const background = new PIXI.Graphics();
 const course = new Course();
 const ball = new Ball();
 const arrow = new PIXI.Graphics();
 const sample = new Sample();
 const bars = new Bars();
 const hud = new Hud();
-app.stage.addChild(scenery.view, course.view, ball.view, arrow, sample.view, bars.view, hud.view);
+app.stage.addChild(background, course.view, ball.view, arrow, sample.view, hud.view, bars.view);
+app.stage.addChild(hud.scorecard); // スコアカードはいちばん手前
+
+// 背景：落ち着いた紺の、ごく弱い縦のグラデーション（細い横の帯を少しずつ色を変えて重ねる）
+function drawBackground(w, h) {
+  const { top, bottom } = THEME.background;
+  const steps = 48;
+  const mix = (a, b, t) => Math.round(a + (b - a) * t);
+  background.clear();
+  for (let i = 0; i < steps; i++) {
+    const t = i / (steps - 1);
+    const color = (mix(top >> 16, bottom >> 16, t) << 16) | (mix((top >> 8) & 255, (bottom >> 8) & 255, t) << 8) | mix(top & 255, bottom & 255, t);
+    background.rect(0, (h * i) / steps, w, h / steps + 1).fill(color);
+  }
+}
 
 const prediction = new Prediction();
 const score = new Score(HOLES.length);
@@ -68,15 +78,17 @@ let predicted = null; // 送信した予想（秒）
 let launchPending = false; // 送信した。次のフレームでボールを動かし始める
 let launchTime = 0; // ボールが動き始めた瞬間の performance.now()
 let actual = null; // 実際にかかった時間（秒）
+let arrowMs = 0; // 向きの矢印の点滅のための経過時間（ミリ秒）
 
 // 画面の大きさが変わっても配置を保つ
 function layout() {
-  const areas = hud.layout(app.screen.width, app.screen.height);
-  scenery.layout(areas.course);
+  const w = app.screen.width;
+  const h = app.screen.height;
+  drawBackground(w, h);
+  const areas = hud.layout(w, h);
   course.layout(areas.course, areas.scale);
   sample.layout(areas.lane, areas.scale);
-  bars.layout(areas.strip);
-  hud.setHole(score.holeNumber, sample.dotsPerSec);
+  bars.layout(areas.bars);
 }
 
 // 今のホールを、予想の入力から始める
@@ -93,11 +105,11 @@ function startHole() {
   phase = 'input';
   nextMsLeft = 0;
   introMsLeft = CONFIG.course.holeIntroMs;
+  arrowMs = 0;
   hud.hideScorecard();
-  hud.setHole(score.holeNumber, sample.dotsPerSec);
-  hud.setResult(null, null);
+  hud.setHole(score.holeNumber);
   hud.setAverage(score.average);
-  hud.showBanner(`HOLE ${score.holeNumber}`, 'ゴールまで何秒？');
+  hud.showIntro(score.holeNumber);
 }
 
 // R：今のホールをやり直す。スコアカードの画面では 1番ホールから
@@ -115,9 +127,7 @@ function submit() {
   phase = 'running';
   launchPending = true;
   introMsLeft = 0;
-  hud.hideBanner();
-  hud.hideInput();
-  hud.setResult(predicted, null);
+  hud.showRunning(predicted);
 }
 
 // 2本のバーが止まった：結果を記録して出し、3秒後に次へ
@@ -125,13 +135,8 @@ function finishHole() {
   const result = score.record(predicted, actual);
   phase = 'result';
   nextMsLeft = CONFIG.course.nextHoleMs;
-  hud.setResult(predicted, result);
   hud.setAverage(score.average);
-  const next = score.isLastHole ? '3秒後にスコアカード' : '3秒後に次のホール';
-  hud.showBanner(
-    `${Score.format(result.points)} 点`,
-    `予想 ${Score.format(predicted)} 秒　実際 ${Score.format(actual)} 秒\n差 ${Score.formatDiff(result.diff)} 秒　${next}`,
-  );
+  hud.showResult(result, score.isLastHole ? '3秒後にスコアカード' : '3秒後に次のホール');
   // 前もって求めた時間と、実際に測った時間のずれ（確認用）
   console.log(`HOLE ${score.holeNumber}：前もって求めた時間 ${course.expected.seconds.toFixed(3)} 秒、実際 ${actual.toFixed(3)} 秒`);
 }
@@ -139,7 +144,6 @@ function finishHole() {
 function goNext() {
   if (score.isLastHole) {
     phase = 'scorecard';
-    hud.hideBanner();
     hud.showScorecard(score);
     return;
   }
@@ -169,27 +173,34 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// 入力中は、ボールから発射の向きへ点線の矢印を出す
-function drawArrow() {
+// 入力中は、ボールから発射の向きへ「〉」を3つ出す
+// 車のウインカーのように、手前から順に点いて、少しのあいだ全部点き、消える。くり返す（時間は deltaMS で数える）
+function drawArrow(dtMs) {
   arrow.clear();
   if (phase !== 'input') return;
-  const a = THEME.aim;
+  const a = THEME.arrow;
+  arrowMs = (arrowMs + dtMs) % (a.onMs + a.offMs);
+  if (arrowMs >= a.onMs) return; // 消えている時間
+  const lit = Math.min(a.count, Math.floor(arrowMs / a.stepMs) + 1); // 点いている「〉」の数
   const angle = (course.hole.angle * Math.PI) / 180;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   const c = course.toScreen(ball.x, ball.y);
   const start = CONFIG.ball.radius * course.scale + a.gap;
-  const end = start + a.length;
-  const head = a.headDots * P;
-  const back = end - head;
-  dotLine(arrow, c.x + cos * start, c.y + sin * start, c.x + cos * back, c.y + sin * back, INK, [a.dashDots, a.gapDots]);
-  const half = head * 0.6;
-  const bx = c.x + cos * back;
-  const by = c.y + sin * back;
-  dotTriangle(arrow, c.x + cos * end, c.y + sin * end, bx - sin * half, by + cos * half, bx + sin * half, by - cos * half, INK);
+  for (let i = 0; i < lit; i++) {
+    const d = start + i * a.spacing;
+    const tipX = c.x + cos * (d + a.size);
+    const tipY = c.y + sin * (d + a.size);
+    const backX = c.x + cos * d;
+    const backY = c.y + sin * d;
+    arrow.moveTo(backX - sin * a.size, backY + cos * a.size)
+      .lineTo(tipX, tipY)
+      .lineTo(backX + sin * a.size, backY - cos * a.size);
+  }
+  arrow.stroke({ width: a.width, color: a.color, cap: 'round', join: 'round' });
 }
 
-// 当たった障害物を一瞬反転させる
+// 当たったブロックを一瞬明るくする
 const flashOnHit = (o) => {
   o.flashStart = performance.now();
 };
@@ -221,17 +232,15 @@ app.ticker.add((ticker) => {
   }
 
   const now = performance.now();
-  course.update(now);
+  course.update(dtMs, now);
   sample.update(dtMs);
-  scenery.update(dtMs);
   ball.draw(course);
-  drawArrow();
-  if (phase === 'input') hud.showInput(prediction.text, now);
+  drawArrow(dtMs);
+  if (phase === 'input' && (introMsLeft <= 0 || prediction.text !== '')) hud.showInput(prediction.text, now);
 
   // ホールの流れ（時間は deltaMS で数える）
   if (introMsLeft > 0) {
     introMsLeft -= dtMs;
-    if (introMsLeft <= 0 && phase === 'input') hud.hideBanner();
   }
   if (phase === 'result') {
     nextMsLeft -= dtMs;

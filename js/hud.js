@@ -1,20 +1,12 @@
 import { CONFIG } from './config.js';
 import { Score } from './score.js';
 import { THEME } from './theme.js';
-import { P, INK, PAPER, snap, dotBox, dotFrame } from './pixel.js';
+import { makeText, bandText, drawBand, drawBoard } from './gloss.js';
 
-// 画面の配置（上の端の文字の帯、入力とバーの帯、コース、速さの見本）と、
-// 上の端の文字の表示、予想の入力の表示、ホールの知らせ、スコアカード
-const COLUMN_LABELS = ['HOLE', '速さ', '予想', '実際', '差', '点数', '平均点'];
+// 画面の配置（上の表示 → コースの盤面 → 帯 → 速さの見本の盤面）と、
+// 上の表示（ホール番号と平均点のバッジ）、盤面の下の帯（入力、答え合わせ、結果）、スコアカード
 
-function text(value, size, anchorX = 0, anchorY = 0) {
-  const t = new PIXI.Text({
-    text: value,
-    style: { fontFamily: THEME.font.family, fontSize: size, fill: INK, lineHeight: Math.round(size * 1.25), align: 'center' },
-  });
-  t.anchor.set(anchorX, anchorY);
-  return t;
-}
+const HINT = '数字と . で入力　Backspace で1文字消す　Enter で送信　R でやり直し';
 
 // 文字が幅に収まらないときだけ縮める
 function fitWidth(t, maxW) {
@@ -25,35 +17,24 @@ function fitWidth(t, maxW) {
 export class Hud {
   constructor() {
     this.view = new PIXI.Container();
-    this.lines = new PIXI.Graphics(); // 区切りの線
-    this.view.addChild(this.lines);
 
-    // 上の端の表示：小さな見出しと、大きな値
-    this.columns = COLUMN_LABELS.map((name) => {
-      const labelText = text(name, THEME.size.label);
-      const valueText = text('-', THEME.size.value);
-      this.view.addChild(labelText, valueText);
-      return { labelText, valueText, x: 0, w: 0 };
+    // 上の表示：左上にホール番号、中央に平均点のバッジ
+    this.holeText = makeText('HOLE 1', THEME.size.hole, { color: THEME.top.holeColor, weight: THEME.font.heavy, anchorY: 0.5 });
+    this.badge = new PIXI.Graphics();
+    this.badgeLabel = makeText('平均点', THEME.size.badgeLabel, { anchorX: 0.5, anchorY: 0.5 });
+    this.badgeValue = makeText('--', THEME.size.badge, { weight: THEME.font.heavy, anchorX: 0.5, anchorY: 0.5 });
+    this.view.addChild(this.holeText, this.badge, this.badgeLabel, this.badgeValue);
+
+    // 盤面の下の帯
+    this.band = new PIXI.Graphics();
+    this.mainText = bandText('', THEME.size.band); // 「HOLE 3」や「ゴールまで何秒？」
+    this.hintText = makeText(HINT, THEME.size.label, {
+      color: THEME.sample.captionColor, anchorX: 0.5, anchorY: 1,
     });
-    this.helpText = text('数字と . で秒数を入れる　Backspace で1文字消す　Enter で送信　R でやり直し', THEME.size.info);
-    this.rulerText = text('', THEME.size.info, 1, 0);
-    this.view.addChild(this.helpText, this.rulerText);
-
-    // 予想の入力：「ゴールまで何秒？」と、入力中の数字
-    this.input = new PIXI.Container();
-    this.inputBox = new PIXI.Graphics();
-    this.question = text('ゴールまで何秒？', THEME.size.value, 0, 0.5);
-    this.entry = text('', THEME.size.value, 0, 0.5);
-    this.unit = text('秒', THEME.size.value, 0, 0.5);
-    this.hint = text('Enter で送信', THEME.size.info, 0, 0.5);
-    this.input.addChild(this.inputBox, this.question, this.entry, this.unit, this.hint);
-    this.view.addChild(this.input);
-    this.cursorOn = null;
-
-    // ホールの知らせと答え合わせの結果
-    this.banner = new PIXI.Container();
-    this.banner.visible = false;
-    this.view.addChild(this.banner);
+    this.summaryText = bandText('', THEME.size.bandSmall + 4, THEME.band.textColor, 0, 0.5); // 予想、実際、差
+    this.pointsText = bandText('', THEME.size.band, THEME.band.accent, 1, 0.5); // 点数
+    this.view.addChild(this.band, this.mainText, this.hintText, this.summaryText, this.pointsText);
+    this.inputKey = null;
 
     // スコアカード
     this.scorecard = new PIXI.Container();
@@ -61,227 +42,200 @@ export class Hud {
     this.view.addChild(this.scorecard);
 
     this.areas = null;
+    this.mode = 'intro';
   }
 
-  // 画面を上から順に分ける：文字の帯 → 入力とバーの帯 → コース → 速さの見本
-  // コースの単位 → px の倍率（scale）は、コースと見本のレーンが画面に収まる大きさにする
+  // 画面を上から順に分ける。コースの単位 → px の倍率（scale）は、盤面がすべて収まる大きさにする
   layout(width, height) {
-    const m = THEME.hud.marginDots * P;
-    const bandH = THEME.hud.heightDots * P;
-    const L = THEME.layout;
+    const top = THEME.top;
+    const b = THEME.board;
+    const pad = b.padding + b.rimWidth;
+    const gap = THEME.layout.gap;
     const { width: W, height: H } = CONFIG.course;
     const r = CONFIG.ball.radius;
+    const bandH = THEME.band.heightPx;
+    const captionH = THEME.size.label + 8;
+    const laneExtra = 16;
 
-    // 上の端の文字の帯
-    const weights = THEME.hud.columns;
-    const total = weights.reduce((a, b) => a + b, 0);
-    const usable = width - m * 2;
-    let x = m;
-    this.columns.forEach((c, i) => {
-      c.x = snap(x);
-      c.w = (usable * weights[i]) / total;
-      c.labelText.position.set(c.x, m);
-      c.valueText.position.set(c.x, m + THEME.size.label + P);
-      fitWidth(c.labelText, c.w - P * 2);
-      fitWidth(c.valueText, c.w - P * 2);
-      x += c.w;
-    });
-    const infoY = m + THEME.size.label + THEME.size.value + P * 3;
-    this.helpText.position.set(m, infoY);
-    this.rulerText.position.set(width - m, infoY);
-    fitWidth(this.helpText, usable * 0.68);
-    const g = this.lines.clear();
-    dotBox(g, 0, bandH - P, width, P, INK);
-
-    // 縦の長さの配分
-    const stripH = L.stripDots * P;
-    const gap = L.gapDots * P;
-    const captionH = THEME.size.info + P * 2;
-    const fixedH = bandH + gap + stripH + gap + P * 2 + gap + captionH + P * 2 + P * 4 + m;
-    const scale = Math.max(0.2, Math.min((width - m * 2 - P * 2) / W, (height - fixedH) / (H + r * 2)));
-    const courseW = snap(W * scale);
-    const courseX = snap((width - courseW) / 2);
-    const stripY = snap(bandH + gap);
-    const courseY = snap(stripY + stripH + gap);
-    const courseH = snap(H * scale);
-    const laneY = snap(courseY + courseH + P * 2 + gap + captionH);
-    const laneH = snap(r * 2 * scale + P * 4);
+    const fixedH = top.heightPx + gap + pad * 2 + b.shadowOffset + gap + bandH + gap + captionH + pad * 2 + laneExtra + THEME.layout.bottom;
+    const scale = Math.max(0.2, Math.min((width - top.margin * 2 - pad * 2) / W, (height - fixedH) / (H + r * 2)));
+    const courseW = W * scale;
+    const courseH = H * scale;
+    const x = (width - courseW) / 2;
+    const courseY = top.heightPx + gap + pad;
+    const bandY = courseY + courseH + pad + b.shadowOffset + gap;
+    const laneY = bandY + bandH + gap + captionH + pad;
+    const laneH = r * 2 * scale + laneExtra;
+    const band = { x: x - pad, y: bandY, w: courseW + pad * 2, h: bandH };
 
     this.areas = {
       scale,
-      strip: { x: courseX, y: stripY, w: courseW, h: stripH },
-      course: { x: courseX, y: courseY, w: courseW, h: courseH },
-      lane: { x: courseX, y: laneY, w: courseW, h: laneH },
-      below: { x: 0, y: bandH, w: width, h: height - bandH },
+      course: { x, y: courseY, w: courseW, h: courseH },
+      lane: { x, y: laneY, w: courseW, h: laneH },
+      band,
+      bars: { x: band.x + 20, y: band.y + 52, w: band.w - 40, h: bandH - 60 },
+      screen: { w: width, h: height },
     };
-    this.rulerText.text = `目盛りの間隔：${Math.round((CONFIG.ruler.tickEvery * scale) / P)} ドット（コースと見本で同じ）`;
-    fitWidth(this.rulerText, usable * 0.3);
-    this.layoutInput();
-    if (this.banner.visible) this.placeCentered(this.banner, this.bannerW, this.bannerH, this.areas.course);
-    if (this.scorecard.visible) this.placeCentered(this.scorecard, this.cardW, this.cardH, this.areas.below);
+
+    // 上の表示
+    this.holeText.position.set(top.margin, top.heightPx / 2);
+    const bw = top.badge.width;
+    const bh = top.badge.height;
+    const bx = width / 2 - bw / 2;
+    const by = top.heightPx / 2 - bh / 2;
+    const g = this.badge.clear();
+    g.roundRect(bx, by, bw, bh, top.badge.radius).fill(top.badge.fill);
+    g.roundRect(bx + 6, by + 5, bw - 12, bh * 0.4, top.badge.radius * 0.6).fill({ color: 0xffffff, alpha: top.badge.gloss });
+    g.roundRect(bx, by, bw, bh, top.badge.radius).stroke({ width: top.badge.rimWidth, color: top.badge.rim });
+    this.badgeLabel.position.set(width / 2, by + 13);
+    this.badgeValue.position.set(width / 2, by + bh / 2 + 7);
+
+    // 帯
+    drawBand(this.band.clear(), band.x, band.y, band.w, band.h);
+    this.mainText.position.set(band.x + band.w / 2, band.y + band.h / 2 - 10);
+    this.hintText.position.set(band.x + band.w / 2, band.y + band.h - 6);
+    fitWidth(this.hintText, band.w - 40);
+    this.summaryText.position.set(band.x + 20, band.y + 28);
+    this.pointsText.position.set(band.x + band.w - 20, band.y + 28);
+    this.inputKey = null;
+
+    if (this.scorecard.visible && this.lastScore) this.showScorecard(this.lastScore);
     return this.areas;
   }
 
-  // ---- 上の端の表示 ----
+  // ---- 上の表示 ----
 
-  setValue(i, value) {
-    const c = this.columns[i];
-    if (c.valueText.text === value) return;
-    c.valueText.text = value;
-    fitWidth(c.valueText, c.w - P * 2);
+  setHole(holeNumber) {
+    this.holeText.text = `HOLE ${holeNumber}`;
   }
 
-  // ホールの番号と、画面の上の速さ（ドット/秒）
-  setHole(holeNumber, dotsPerSec) {
-    this.setValue(0, String(holeNumber));
-    this.setValue(1, `${Math.round(dotsPerSec)} ドット/秒`);
-  }
-
-  // 予想と、答え合わせの結果（まだのところは「-」）
-  setResult(predicted, result) {
-    this.setValue(2, predicted === null ? '-' : `${Score.format(predicted)} 秒`);
-    this.setValue(3, result ? `${Score.format(result.actual)} 秒` : '-');
-    this.setValue(4, result ? `${Score.formatDiff(result.diff)} 秒` : '-');
-    this.setValue(5, result ? `${Score.format(result.points)} 点` : '-');
-  }
-
+  // まだ1ホールも終えていないときは「--」
   setAverage(average) {
-    this.setValue(6, average === null ? '-' : `${Score.format(average)} 点`);
+    this.badgeValue.text = average === null ? '--' : Score.format(average);
+    fitWidth(this.badgeValue, THEME.top.badge.width - 16);
   }
 
-  // ---- 予想の入力 ----
+  // ---- 帯 ----
 
-  layoutInput() {
-    const s = this.areas.strip;
-    const cy = Math.round(s.y + s.h / 2);
-    const boxW = P * 36;
-    const boxH = P * 12;
-    this.question.position.set(s.x, cy);
-    const boxX = snap(s.x + this.question.width + P * 6);
-    this.boxRect = { x: boxX, y: snap(cy - boxH / 2), w: boxW, h: boxH };
-    this.entry.position.set(boxX + P * 3, cy);
-    this.unit.position.set(boxX + boxW + P * 3, cy);
-    this.hint.position.set(boxX + boxW + P * 3 + this.unit.width + P * 6, cy);
-    this.cursorOn = null;
+  // ホールの始め：「HOLE 3」
+  showIntro(holeNumber) {
+    this.mode = 'intro';
+    this.hintText.text = HINT;
+    this.mainText.text = `HOLE ${holeNumber}`;
+    this.mainText.visible = true;
+    this.hintText.visible = true;
+    this.summaryText.visible = false;
+    this.pointsText.visible = false;
   }
 
-  // 入力中の数字を描く。カーソルは実際の時間で点滅する
+  // 入力中：「ゴールまで何秒？ 3.25| 秒」。カーソルは実際の時間で点滅する
   showInput(value, now) {
-    this.input.visible = true;
-    this.entry.text = value;
-    const on = Math.floor(now / THEME.input.cursorBlinkMs) % 2 === 0;
+    const on = Math.floor(now / THEME.band.cursorBlinkMs) % 2 === 0;
     const key = `${value}|${on}`;
-    if (key === this.cursorOn) return;
-    this.cursorOn = key;
-    const b = this.boxRect;
-    const g = this.inputBox.clear();
-    dotFrame(g, b.x, b.y, b.w, b.h, INK, 1);
-    if (on) dotBox(g, this.entry.x + this.entry.width + P, b.y + P * 3, P * 2, b.h - P * 6, INK);
+    if (this.mode === 'input' && key === this.inputKey) return;
+    this.mode = 'input';
+    this.inputKey = key;
+    this.mainText.text = `ゴールまで何秒？　${value}${on ? '|' : ' '} 秒`;
+    fitWidth(this.mainText, this.areas.band.w - 40);
+    this.hintText.text = HINT;
+    this.mainText.visible = true;
+    this.hintText.visible = true;
+    this.summaryText.visible = false;
+    this.pointsText.visible = false;
   }
 
-  hideInput() {
-    this.input.visible = false;
+  // 答え合わせ中：予想だけを出し、下にバー
+  showRunning(predicted) {
+    this.mode = 'running';
+    this.mainText.visible = false;
+    this.hintText.visible = false;
+    this.summaryText.text = `予想 ${Score.format(predicted)} 秒`;
+    this.summaryText.visible = true;
+    this.pointsText.visible = false;
   }
 
-  // ---- 知らせとスコアカード ----
-
-  // 白い四角に1ドットの枠と、2ドットずらした影
-  drawCard(g, w, h) {
-    dotBox(g, P * 2, P * 2, w, h, INK);
-    dotBox(g, 0, 0, w, h, PAPER);
-    dotFrame(g, 0, 0, w, h, INK, 1);
+  // 結果：予想、実際、差と、点数
+  showResult(result, nextLabel) {
+    this.mode = 'result';
+    this.summaryText.text = `予想 ${Score.format(result.predicted)}　実際 ${Score.format(result.actual)}　差 ${Score.formatDiff(result.diff)} 秒`;
+    this.pointsText.text = `${Score.format(result.points)} 点`;
+    this.pointsText.visible = true;
+    fitWidth(this.summaryText, this.areas.band.w - this.pointsText.width - 60);
+    this.summaryText.visible = true;
+    this.hintText.text = nextLabel;
+    this.hintText.visible = true;
   }
 
-  // area の真ん中に置く。狭い画面では全体を縮める
-  placeCentered(container, w, h, area) {
-    const s = Math.min(1, (area.w - P * 4) / (w + P * 2), (area.h - P * 4) / (h + P * 2));
-    container.scale.set(s);
-    container.position.set(snap(area.x + area.w / 2 - (w * s) / 2), snap(area.y + area.h / 2 - (h * s) / 2));
-  }
-
-  // 大きな見出しと、説明（コースの真ん中に出す）
-  showBanner(title, detail) {
-    const bn = this.banner;
-    bn.removeChildren().forEach((c) => c.destroy());
-    const pad = P * 6;
-    const titleText = text(title, THEME.size.banner, 0.5, 0);
-    const detailText = text(detail, THEME.size.bannerDetail, 0.5, 0);
-    const w = snap(Math.max(titleText.width, detailText.width) + pad * 2);
-    const h = snap(pad + titleText.height + P * 2 + detailText.height + pad);
-    titleText.position.set(snap(w / 2), pad);
-    detailText.position.set(snap(w / 2), snap(pad + titleText.height + P * 2));
-    const g = new PIXI.Graphics();
-    this.drawCard(g, w, h);
-    bn.addChild(g, titleText, detailText);
-    this.bannerW = w;
-    this.bannerH = h;
-    this.placeCentered(bn, w, h, this.areas.course);
-    bn.visible = true;
-  }
-
-  hideBanner() {
-    this.banner.visible = false;
-  }
+  // ---- スコアカード ----
 
   // 9ホールの予想、実際、差、点数の表と、平均点
   showScorecard(score) {
+    this.lastScore = score;
     const sc = this.scorecard;
     sc.removeChildren().forEach((c) => c.destroy());
+    const t = THEME.card;
+    const { w: sw, h: sh } = this.areas.screen;
     const headers = ['HOLE', '予想', '実際', '差', '点数'];
     const widths = [1, 1.5, 1.5, 1.5, 1.7];
-    const cardW = P * 180;
-    const pad = P * 6;
-    const rowH = P * 10;
-    const size = THEME.size.cardCell;
-    const titleH = THEME.size.cardTitle + P * 4;
-    const tableY = pad + titleH;
     const rows = score.results.length + 1;
-    const avgY = tableY + rowH * rows + P * 4;
-    const cardH = avgY + THEME.size.cardTitle + P * 4 + THEME.size.info + pad;
-    const unitW = (cardW - pad * 2) / widths.reduce((a, b) => a + b, 0);
-    const colX = [];
-    widths.reduce((acc, w, i) => { colX[i] = pad + acc * unitW; return acc + w; }, 0);
-    const colW = (i) => widths[i] * unitW;
+    const cardW = t.width;
+    const titleH = THEME.size.cardTitle + 24;
+    const tableY = t.padding + titleH;
+    const avgY = tableY + t.rowHeight * rows + 20;
+    const cardH = avgY + 50 + THEME.size.label + t.padding;
 
+    // 後ろを暗くして、真ん中に盤面
     const g = new PIXI.Graphics();
-    this.drawCard(g, cardW, cardH);
+    g.rect(0, 0, sw, sh).fill({ color: THEME.board.shadow, alpha: 0.55 });
     sc.addChild(g);
+    const card = new PIXI.Container();
+    sc.addChild(card);
+    const cg = new PIXI.Graphics();
+    drawBoard(cg, 0, 0, cardW, cardH);
+    card.addChild(cg);
 
-    const title = text('SCORECARD', THEME.size.cardTitle, 0.5, 0);
-    title.position.set(cardW / 2, pad);
-    sc.addChild(title);
+    const title = bandText('SCORECARD', THEME.size.cardTitle, THEME.band.textColor, 0.5, 0);
+    title.position.set(cardW / 2, t.padding);
+    card.addChild(title);
 
-    const cell = (value, col, row) => {
-      const t = text(value, size, 1, 0.5);
-      t.position.set(Math.round(colX[col] + colW(col) - P * 2), Math.round(tableY + row * rowH + rowH / 2));
-      fitWidth(t, colW(col) - P * 2);
-      sc.addChild(t);
+    const unitW = (cardW - t.padding * 2) / widths.reduce((a, b) => a + b, 0);
+    const colX = [];
+    widths.reduce((acc, w, i) => { colX[i] = t.padding + acc * unitW; return acc + w; }, 0);
+    const cell = (value, col, row, color = 0xffffff) => {
+      const c = makeText(value, THEME.size.cardCell, { color, weight: row === 0 ? THEME.font.heavy : THEME.font.weight, anchorX: 1, anchorY: 0.5 });
+      c.position.set(colX[col] + widths[col] * unitW - 8, tableY + row * t.rowHeight + t.rowHeight / 2);
+      fitWidth(c, widths[col] * unitW - 12);
+      card.addChild(c);
     };
-    headers.forEach((h, col) => cell(h, col, 0));
-    dotBox(g, pad, tableY + rowH, cardW - pad * 2, P * 2, INK);
+    // 行のしま模様
+    for (let row = 1; row < rows; row += 2) {
+      cg.roundRect(t.padding - 6, tableY + row * t.rowHeight, cardW - t.padding * 2 + 12, t.rowHeight, 8).fill({ color: THEME.board.grid, alpha: 0.6 });
+    }
+    headers.forEach((h, col) => cell(h, col, 0, THEME.top.holeColor));
     score.results.forEach((r, i) => {
       const row = i + 1;
       cell(String(i + 1), 0, row);
       cell(r ? Score.format(r.predicted) : '-', 1, row);
       cell(r ? Score.format(r.actual) : '-', 2, row);
       cell(r ? Score.formatDiff(r.diff) : '-', 3, row);
-      cell(r ? Score.format(r.points) : '-', 4, row);
+      cell(r ? Score.format(r.points) : '-', 4, row, THEME.band.accent);
     });
-    dotBox(g, pad, tableY + rowH * rows, cardW - pad * 2, P, INK);
 
     const avg = score.average;
-    const avgText = text(`9ホールの平均点　${avg === null ? '-' : Score.format(avg)} 点`, THEME.size.cardTitle, 0.5, 0);
+    const avgText = bandText(`9ホールの平均点　${avg === null ? '--' : Score.format(avg)} 点`, THEME.size.cardTitle, THEME.band.accent, 0.5, 0);
     avgText.position.set(cardW / 2, avgY);
-    sc.addChild(avgText);
+    card.addChild(avgText);
 
-    const foot = text('秒の単位：予想、実際、差　／　R キーで 1番ホールから始める', THEME.size.info, 0.5, 1);
-    foot.position.set(cardW / 2, cardH - pad);
-    fitWidth(foot, cardW - pad * 2);
-    sc.addChild(foot);
+    const foot = makeText('秒の単位：予想、実際、差　／　R キーで 1番ホールから始める', THEME.size.label, {
+      color: THEME.sample.captionColor, anchorX: 0.5, anchorY: 1,
+    });
+    foot.position.set(cardW / 2, cardH - t.padding / 2);
+    card.addChild(foot);
 
-    this.cardW = cardW;
-    this.cardH = cardH;
-    this.placeCentered(sc, cardW, cardH, this.areas.below);
+    // 画面に収まるように縮めて、真ん中に置く
+    const s = Math.min(1, (sw - 40) / cardW, (sh - 40) / cardH);
+    card.scale.set(s);
+    card.position.set(sw / 2 - (cardW * s) / 2, sh / 2 - (cardH * s) / 2);
     sc.visible = true;
   }
 
