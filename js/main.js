@@ -1,13 +1,18 @@
 import { CONFIG } from './config.js';
-import { Charge } from './charge.js';
 import { Ball } from './ball.js';
-import { Effect } from './effect.js';
-import { Hud } from './hud.js';
-import { Scenery } from './scenery.js';
+import { Bars } from './bars.js';
 import { Course, HOLES } from './course.js';
-import { Score } from './score.js';
+import { Hud } from './hud.js';
+import { Sample } from './sample.js';
+import { Scenery } from './scenery.js';
+import { Prediction, Score } from './score.js';
 import { THEME } from './theme.js';
 import { P, INK, dotLine, dotTriangle } from './pixel.js';
+
+// ゴールまでの時間予想ゲーム
+// 1. コースを見て、ボールがゴールに着くまでの秒数を予想し、数字で入力して Enter で送信する
+// 2. ボールが決まった向きへ一定の速さで動き始め、予想と実際の2本のバーが伸びる
+// 3. 2本とも止まったら、予想、実際、差、点数を出し、3秒後に次のホールへ
 
 // PixiJS アプリを画面いっぱいに作る
 // ドット絵なので、なめらかにする処理（アンチエイリアス）は使わず、拡大はニアレストネイバー
@@ -22,12 +27,15 @@ await app.init({
   autoDensity: true,
 });
 document.body.appendChild(app.canvas);
+// フレームの間があいても deltaMS を切りつめない（ボールとバーが実際の時間からおくれないように）
+app.ticker.minFPS = 0;
 
 // ドットの Web フォント（index.html で読み込む DotGothic16）が使えるようになるまで待ってから、PixiJS で文字を描く
 // 日本語の字は使う字だけが読み込まれるので、画面に出す字をまとめて渡す
 // ネットにつながらないときでも始められるよう、待つのは最大 4 秒
-const FONT_SAMPLE = '経過時間光の距離地球周回段階前のショット：まだありません縮尺（→ボールの速さ/秒）打数合計差キーで番ホールから始める後に次スコアカード周'
-  + 'HOLEPARGOALSCORECARDBIRDIEBOGEYEAGLEALBATROSSDOUBLETRIPLEINONE0123456789.,+-km px';
+const FONT_SAMPLE = 'ゴールまで何秒？速さ予想実際差点数平均点合計の見本：このホールのボールと同じドット/秒目盛りの間隔コースで'
+  + '数字と.で秒数を入れるBackspaceで1文字消すEnterで送信Rでやり直し後に次スコアカード番から始める単位、／'
+  + 'HOLESCORECARD0123456789.+-';
 async function loadFonts() {
   if (!document.fonts) return;
   const wait = Promise.all([
@@ -38,101 +46,58 @@ async function loadFonts() {
 }
 await loadFonts();
 
-// 奥から：飾り（地面、星、雲）→ コース → 粒の演出 → ボール → 矢印 → 上の端の表示
+// 奥から：飾り → コース → ボール → 向きの矢印 → 速さの見本 → バー → 文字の表示
 const scenery = new Scenery();
-app.stage.addChild(scenery.view);
-
 const course = new Course();
-app.stage.addChild(course.view);
-
-// ボールの後ろに、ドットの粒が集まる演出を置く
-const effect = new Effect();
-app.stage.addChild(effect.view);
-
-// 中央にボールを1つ描く
 const ball = new Ball();
-app.stage.addChild(ball.view);
-
-// ボールからマウスの方向への点線の矢印
-const aim = new PIXI.Graphics();
-app.stage.addChild(aim);
-let aimAngle = -Math.PI / 2; // 最初は上向き
-
-window.addEventListener('pointermove', (e) => {
-  const dx = e.clientX - ball.centerX;
-  const dy = e.clientY - ball.centerY;
-  if (Math.hypot(dx, dy) > CONFIG.ball.radius) aimAngle = Math.atan2(dy, dx);
-});
-
-// 狙っているときだけ、ドットの点線と三角の矢じりで方向を示す
-function drawAim() {
-  aim.clear();
-  if (ball.state !== 'aiming') return;
-  const a = THEME.aim;
-  const cos = Math.cos(aimAngle);
-  const sin = Math.sin(aimAngle);
-  const start = CONFIG.ball.radius + a.gap;
-  const end = start + a.length;
-  const head = a.headDots * P;
-  const back = end - head;
-  const x = ball.centerX;
-  const y = ball.centerY;
-  dotLine(aim, x + cos * start, y + sin * start, x + cos * back, y + sin * back, INK, [a.dashDots, a.gapDots]);
-  const half = head * 0.6;
-  const bx = x + cos * back;
-  const by = y + sin * back;
-  dotTriangle(aim, x + cos * end, y + sin * end, bx - sin * half, by + cos * half, bx + sin * half, by - cos * half, INK);
-}
-
-// 上の端の文字の表示、知らせ、スコアカードは、いちばん手前
+const arrow = new PIXI.Graphics();
+const sample = new Sample();
+const bars = new Bars();
 const hud = new Hud();
-app.stage.addChild(hud.view);
+app.stage.addChild(scenery.view, course.view, ball.view, arrow, sample.view, bars.view, hud.view);
 
-// スコア（9ホール分のパーと打数）は score.js
-const charge = new Charge();
-const score = new Score(HOLES.map((h) => h.par));
+const prediction = new Prediction();
+const score = new Score(HOLES.length);
 
-// 進み方：'play'（プレー中）→ 'holeDone'（ゴールして次のホールを待つ）→ … → 'scorecard'
-let phase = 'play';
-let introMsLeft = 0; // 「HOLE / PAR」を出しておく残り時間（ミリ秒）
+// 進み方：'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（結果を出して次を待つ）
+//         → … → 'scorecard'（9ホールの結果）
+let phase = 'input';
+let introMsLeft = 0; // 「HOLE」の知らせを出しておく残り時間（ミリ秒）
 let nextMsLeft = 0; // 次のホールへ進むまでの残り時間（ミリ秒）
+let predicted = null; // 送信した予想（秒）
+let launchPending = false; // 送信した。次のフレームでボールを動かし始める
+let launchTime = 0; // ボールが動き始めた瞬間の performance.now()
+let actual = null; // 実際にかかった時間（秒）
 
-// 画面サイズが変わっても配置を保つ。ボールが動けるのは、上の表示の下から地面の線の上まで
-let bounds = null;
+// 画面の大きさが変わっても配置を保つ
 function layout() {
-  const w = app.screen.width;
-  const h = app.screen.height;
-  const result = hud.layout(w, h);
-  bounds = result.bounds;
-  scenery.layout(w, h, bounds.top, result.groundY, result.home.x);
-  course.layout(bounds);
-  ball.setHome(result.home.x, result.home.y); // スタートは地面の上の台の上
-  // まだ打っていないときは台の上に乗せる。打ったあとはコースの中に収める
-  if (score.strokes === 0 && ball.state !== 'flying') ball.setCenter(ball.homeX, ball.homeY);
-  else ball.keepInside(bounds);
-  if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
-  if (phase === 'scorecard') hud.showScorecard(score);
-}
-layout();
-app.renderer.on('resize', layout);
-
-function updateHoleInfo() {
-  hud.setHoleInfo(score.holeNumber, score.par, score.strokes);
+  const areas = hud.layout(app.screen.width, app.screen.height);
+  scenery.layout(areas.course);
+  course.layout(areas.course, areas.scale);
+  sample.layout(areas.lane, areas.scale);
+  bars.layout(areas.strip);
+  hud.setHole(score.holeNumber, sample.dotsPerSec);
 }
 
-// 今のホールを、スタートの台の上から始める
+// 今のホールを、予想の入力から始める
 function startHole() {
-  course.loadHole(score.holeIndex);
-  charge.reset();
-  ball.reset();
+  course.loadHole(score.holeIndex); // ゴールまでの時間をここで前もって求める
   course.reset();
-  phase = 'play';
+  ball.place(course);
+  bars.reset();
+  sample.setSpeed(course.hole.speed);
+  prediction.clear();
+  predicted = null;
+  actual = null;
+  launchPending = false;
+  phase = 'input';
   nextMsLeft = 0;
   introMsLeft = CONFIG.course.holeIntroMs;
   hud.hideScorecard();
-  hud.resetLastShot();
-  hud.showBanner(`HOLE ${score.holeNumber}`, `PAR ${score.par}`);
-  updateHoleInfo();
+  hud.setHole(score.holeNumber, sample.dotsPerSec);
+  hud.setResult(null, null);
+  hud.setAverage(score.average);
+  hud.showBanner(`HOLE ${score.holeNumber}`, 'ゴールまで何秒？');
 }
 
 // R：今のホールをやり直す。スコアカードの画面では 1番ホールから
@@ -142,18 +107,33 @@ function restart() {
   startHole();
 }
 
-// ゴールした：打数とパーとの差を出し、3秒後に次へ
-function finishHole() {
-  score.finishHole();
-  phase = 'holeDone';
-  nextMsLeft = CONFIG.course.nextHoleMs;
+// Enter：予想を送信する
+function submit() {
+  const value = prediction.value;
+  if (phase !== 'input' || value === null) return;
+  predicted = value;
+  phase = 'running';
+  launchPending = true;
   introMsLeft = 0;
-  const km = Math.floor(score.holeKm).toLocaleString('ja-JP');
+  hud.hideBanner();
+  hud.hideInput();
+  hud.setResult(predicted, null);
+}
+
+// 2本のバーが止まった：結果を記録して出し、3秒後に次へ
+function finishHole() {
+  const result = score.record(predicted, actual);
+  phase = 'result';
+  nextMsLeft = CONFIG.course.nextHoleMs;
+  hud.setResult(predicted, result);
+  hud.setAverage(score.average);
   const next = score.isLastHole ? '3秒後にスコアカード' : '3秒後に次のホール';
   hud.showBanner(
-    Score.label(score.strokes, score.par),
-    `打数 ${score.strokes} / PAR ${score.par}　光の距離 ${km} km\n${next}`,
+    `${Score.format(result.points)} 点`,
+    `予想 ${Score.format(predicted)} 秒　実際 ${Score.format(actual)} 秒\n差 ${Score.formatDiff(result.diff)} 秒　${next}`,
   );
+  // 前もって求めた時間と、実際に測った時間のずれ（確認用）
+  console.log(`HOLE ${score.holeNumber}：前もって求めた時間 ${course.expected.seconds.toFixed(3)} 秒、実際 ${actual.toFixed(3)} 秒`);
 }
 
 function goNext() {
@@ -167,77 +147,94 @@ function goNext() {
   startHole();
 }
 
+layout();
+app.renderer.on('resize', layout);
 startHole();
 
-// 操作：待機 →（スペースを押す）チャージ →（離す）狙う →（クリック）発射
-//       狙っているときに Esc で取り消して待機に戻る。状態の切り替えは ball.js
+// 操作：数字と小数点で入力、Backspace で1文字消す、Enter で送信、R でやり直し
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') {
-    ball.cancel(charge);
-    return;
-  }
   if (e.code === 'KeyR') {
     restart();
     return;
   }
-  if (e.code !== 'Space') return;
-  e.preventDefault();
-  if (e.repeat) return; // 押しっぱなしの連続入力は無視
-  if (phase !== 'play') return;
-  ball.startCharge(performance.now(), charge); // 待機のときだけ始まる
-});
-
-window.addEventListener('keyup', (e) => {
-  if (e.code !== 'Space') return;
-  e.preventDefault();
-  ball.confirmCharge(performance.now(), charge);
-});
-
-// 押したまま画面から離れたら、その値で確定して狙う状態にする
-window.addEventListener('blur', () => {
-  ball.confirmCharge(performance.now(), charge);
-});
-
-// クリックで、矢印の方向へ発射する
-window.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || phase !== 'play') return;
-  if (!ball.fire(aimAngle, charge)) return;
-  score.addStroke(charge.distanceKm);
-  updateHoleInfo();
-  hud.setLastShot(charge.distanceKm, charge.stage.index + 1);
-});
-
-// 毎フレーム、実際の時刻から計算し直して表示する
-app.ticker.add((ticker) => {
-  const now = performance.now();
-  const dtMs = ticker.deltaMS;
-  charge.update(now);
-  ball.update(now, charge);
-  ball.move(dtMs, bounds, course, now);
-  course.update(now, dtMs);
-  scenery.update(dtMs); // 雲を流す
-
-  // 動く障害物が、止まっているボールにぶつかったら押しのける
-  if (ball.state === 'idle' || ball.state === 'charging' || ball.state === 'aiming') {
-    course.collide(ball, now);
-    ball.stop();
-    ball.keepInside(bounds);
+  if (phase !== 'input') return;
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    submit();
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    prediction.backspace();
+  } else if (e.key.length === 1) {
+    prediction.add(e.key);
   }
+});
+
+// 入力中は、ボールから発射の向きへ点線の矢印を出す
+function drawArrow() {
+  arrow.clear();
+  if (phase !== 'input') return;
+  const a = THEME.aim;
+  const angle = (course.hole.angle * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const c = course.toScreen(ball.x, ball.y);
+  const start = CONFIG.ball.radius * course.scale + a.gap;
+  const end = start + a.length;
+  const head = a.headDots * P;
+  const back = end - head;
+  dotLine(arrow, c.x + cos * start, c.y + sin * start, c.x + cos * back, c.y + sin * back, INK, [a.dashDots, a.gapDots]);
+  const half = head * 0.6;
+  const bx = c.x + cos * back;
+  const by = c.y + sin * back;
+  dotTriangle(arrow, c.x + cos * end, c.y + sin * end, bx - sin * half, by + cos * half, bx + sin * half, by - cos * half, INK);
+}
+
+// 当たった障害物を一瞬反転させる
+const flashOnHit = (o) => {
+  o.flashStart = performance.now();
+};
+
+// 毎フレーム：動きとバーは deltaMS で、実際の時間は performance.now() で計算する
+app.ticker.add((ticker) => {
+  const dtMs = ticker.deltaMS;
+
+  // ボールとバーを進める。ゴールに着いたフレームで、実際にかかった時間を測る
+  if (phase === 'running' && !launchPending) {
+    if (ball.update(dtMs, course, flashOnHit)) {
+      // ゴールに着いた瞬間の performance.now()：今の時刻から、このフレームの中でゴールのあとに過ぎた分を引く
+      const goalTime = performance.now() - ball.overshootMs;
+      actual = (goalTime - launchTime) / 1000;
+      bars.stopActual(actual);
+    }
+    bars.update(dtMs);
+    if (bars.done) finishHole();
+  } else {
+    ball.update(dtMs, course, flashOnHit); // ゴールしたあとの吸い込まれる動き
+  }
+
+  // 送信した次のフレームで動き始める（ここから deltaMS をためる）
+  if (launchPending) {
+    launchPending = false;
+    launchTime = performance.now();
+    ball.launch();
+    bars.start(predicted, course.expected.seconds);
+  }
+
+  const now = performance.now();
+  course.update(now);
+  sample.update(dtMs);
+  scenery.update(dtMs);
+  ball.draw(course);
+  drawArrow();
+  if (phase === 'input') hud.showInput(prediction.text, now);
 
   // ホールの流れ（時間は deltaMS で数える）
-  if (phase === 'play' && ball.state === 'goal') finishHole();
   if (introMsLeft > 0) {
     introMsLeft -= dtMs;
-    if (introMsLeft <= 0 && phase === 'play') hud.hideBanner();
+    if (introMsLeft <= 0 && phase === 'input') hud.hideBanner();
   }
-  if (phase === 'holeDone') {
+  if (phase === 'result') {
     nextMsLeft -= dtMs;
     if (nextMsLeft <= 0) goNext();
   }
-
-  // 演出はボールについていく。飛んでいる間は弾いた場所に残る
-  if (ball.state !== 'flying') effect.setCenter(ball.centerX, ball.centerY);
-  effect.update(dtMs, ball.effectMode, charge.distanceKm);
-  drawAim();
-  hud.update(now, charge);
 });

@@ -1,7 +1,7 @@
 import { THEME } from './theme.js';
-import { P, INK, snap, dotBox, dotFrame } from './pixel.js';
+import { P, INK, snap } from './pixel.js';
 
-// 背景の飾り：地面の線、小石、星（＋の形）と小さな点、流れる雲、スタートの台
+// 背景の飾り（コースの中）：星（＋の形）と小さな点、流れる雲
 // 画面の大きさが変わっても同じ並びになるよう、決まった種から乱数を作る
 const CLOUD = [
   '......###......',
@@ -36,61 +36,38 @@ export class Scenery {
     this.clouds = new PIXI.Graphics(); // 雲（ドット単位で流れる）
     this.view.addChild(this.clouds, this.back);
     this.cloudList = [];
-    this.width = 0;
+    this.rect = null;
   }
 
-  // top：コースの上の端、groundY：地面の線の高さ、homeX：スタートの台の中心
-  layout(width, height, top, groundY, homeX) {
+  // rect：画面の上のコースの長方形（px）。飾りはこの中にだけ置く
+  layout(rect) {
     const s = THEME.scenery;
-    const rand = seeded(20261214);
+    const rand = seeded(20261215);
     const g = this.back.clear();
-    this.width = width;
+    this.rect = rect;
+    const cloudW = CLOUD[0].length * P;
+    const inside = (w, h) => ({
+      x: snap(rect.x + P * 2 + rand() * Math.max(P, rect.w - w - P * 4)),
+      y: snap(rect.y + P * 2 + rand() * Math.max(P, rect.h - h - P * 4)),
+    });
 
-    // 星（＋の形）と小さな点：空の部分にまばらに置く
-    const skyTop = top + P * 4;
-    const skyH = Math.max(P, groundY - P * 16 - skyTop);
+    // 星（＋の形）と小さな点：まばらに置く
     for (let i = 0; i < s.stars; i++) {
-      const x = snap(rand() * width);
-      const y = snap(skyTop + rand() * skyH);
-      g.rect(x, y - P, P, P * 3).rect(x - P, y, P * 3, P);
+      const p = inside(P * 3, P * 3);
+      g.rect(p.x + P, p.y, P, P * 3).rect(p.x, p.y + P, P * 3, P);
     }
     for (let i = 0; i < s.specks; i++) {
-      g.rect(snap(rand() * width), snap(skyTop + rand() * skyH), P, P);
+      const p = inside(P, P);
+      g.rect(p.x, p.y, P, P);
     }
     g.fill(INK);
 
-    // 地面の線：ところどころ1ドット盛り上がる
-    dotBox(g, 0, groundY, width, P, INK);
-    for (let x = 0; x < width; x += P) {
-      if (rand() < 0.08) {
-        const w = P * (2 + Math.floor(rand() * 4));
-        dotBox(g, x, groundY - P, w, P, INK);
-        x += w + P * 4;
-      }
-    }
-    // 地面の中の小石
-    const groundH = height - groundY - P * 2;
-    for (let i = 0; i < s.pebbles; i++) {
-      const x = snap(rand() * width);
-      const y = snap(groundY + P * 2 + rand() * Math.max(P, groundH - P));
-      g.rect(x, y, P * (1 + Math.floor(rand() * 2)), P);
-    }
-    g.fill(INK);
-
-    // スタートの台：地面の上に乗った、上が黒い台
-    const padW = s.padWidthDots * P;
-    const padH = s.padHeightDots * P;
-    const padX = snap(homeX - padW / 2);
-    const padY = groundY - padH;
-    dotFrame(g, padX, padY, padW, padH + P, INK, 1);
-    dotBox(g, padX, padY, padW, P, INK);
-
-    // 雲：画面の上のほうに、決まった並びで置く
+    // 雲：コースの上のほうに、決まった並びで置く
     this.cloudList = [];
     for (let i = 0; i < s.clouds; i++) {
       this.cloudList.push({
-        x: rand() * width,
-        y: snap(skyTop + P * 2 + rand() * Math.min(skyH * 0.35, P * 30)),
+        x: rand() * Math.max(P, rect.w - cloudW),
+        y: snap(rect.y + P * 3 + rand() * Math.max(P, rect.h * 0.3)),
       });
     }
     this.drawClouds();
@@ -98,13 +75,15 @@ export class Scenery {
 
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS。雲は横へ流れ、表示はドット単位で動く
   update(dtMs) {
+    if (!this.rect) return;
     const speed = THEME.scenery.cloudSpeed;
     const cloudW = CLOUD[0].length * P;
     let moved = false;
+    // x はコースの左の端からの位置。右の端に着いたら左の端へ戻る
+    const room = Math.max(P, this.rect.w - cloudW - P * 2);
     for (const c of this.cloudList) {
       const before = snap(c.x);
-      c.x += (speed * dtMs) / 1000;
-      if (c.x > this.width + P) c.x = -cloudW;
+      c.x = (c.x + (speed * dtMs) / 1000) % room;
       if (snap(c.x) !== before) moved = true;
     }
     if (moved) this.drawClouds();
@@ -112,6 +91,6 @@ export class Scenery {
 
   drawClouds() {
     const g = this.clouds.clear();
-    for (const c of this.cloudList) drawBitmap(g, CLOUD, snap(c.x), c.y, INK);
+    for (const c of this.cloudList) drawBitmap(g, CLOUD, snap(this.rect.x + P + c.x), c.y, INK);
   }
 }
