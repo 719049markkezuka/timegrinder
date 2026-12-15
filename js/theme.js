@@ -102,6 +102,33 @@ export const THEME = {
     tick: 0x8c9ad0, // 時間の目盛りの色
   },
 
+  // 点数の演出（js/scoreReveal.js）：スロットマシンのように回って、下の桁から止まる
+  reveal: {
+    size: 132, // 数字の大きさ（px）
+    face: 0xffe53b, // 数字の色
+    gloss: 0xfff7c2, // 上側のつや
+    glossPart: 0.38, // つやを重ねる範囲（数字の高さに対する、上からの割合）
+    shade: 0xf5b52a, // 下側の影
+    shadePart: 0.28, // 影を重ねる範囲（下からの割合）
+    outline: 0x22285e, // 太い縁取り
+    outlineWidth: 16,
+    depth: 0x121638, // 少し下にずらした厚みの影
+    depthOffset: 10, // 厚みの影のずれ（px）
+    digitGap: -4, // となりの文字とのすき間（px）。マイナスで縁取りを少し重ねる
+    backdrop: 0x141b3a, // 後ろを暗くする色
+    backdropAlpha: 0.55,
+    caption: 0xc9d3f5, // 上の「HOLE 3 の点数」の色
+    captionSize: 26,
+    spinDigitsPerSec: 22, // 回っている速さ（1秒に何個の数字が通り過ぎるか）
+    stopIntervalMs: 350, // 1桁が止まるまでの間（ミリ秒）
+    popScale: 1.3, // 止まる瞬間に、桁が大きくなる倍率
+    popMs: 220, // 大きくなって元に戻るまでの時間（ミリ秒）
+    shakeIdlePx: 2.5, // 回っている間の小刻みな震えの幅（px）
+    shakeHitPx: 12, // 1桁が止まった瞬間の揺れの幅（px）
+    shakeHitMs: 180, // 止まった瞬間の揺れが収まるまでの時間（ミリ秒）
+    shakeStepMs: 30, // 震えの向きを変える間隔（ミリ秒）
+  },
+
   // 速さの見本の盤面
   sample: {
     tick: 0x56679e, // 目盛りの色
