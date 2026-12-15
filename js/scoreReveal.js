@@ -8,17 +8,24 @@ import { makeText } from './gloss.js';
 // 回転、止まる間隔、振動は ticker の経過時間（deltaMS）で計算する
 
 // 文字の描き方（太い丸文字）
-function glyphStyle(fill, stroke = null) {
+// 本体、つや、影、厚みの影は、色以外（書体、大きさ、太さ、縁取りの太さ、余白）をまったく同じにする
+// （縁取りの太さがちがうと、PixiJS は文字を縁取りの半分だけずらして描くので、重ねたときにずれる）
+function glyphStyle(fill, stroke) {
   const t = THEME.reveal;
-  const s = { fontFamily: THEME.font.family, fontSize: t.size, fontWeight: THEME.font.heavy, fill, padding: t.outlineWidth };
-  if (stroke !== null) s.stroke = { color: stroke, width: t.outlineWidth, join: 'round' };
-  return s;
+  return {
+    fontFamily: THEME.font.family,
+    fontSize: t.size,
+    fontWeight: THEME.font.heavy,
+    fill,
+    stroke: { color: stroke, width: t.outlineWidth, join: 'round' },
+    padding: t.outlineWidth,
+  };
 }
 
 // 文字の外側のすき間（縁取りと厚みの影が切れないように）
 const MARGIN = () => THEME.reveal.outlineWidth * 2 + THEME.reveal.depthOffset;
 
-// 縁取りつきの文字を一度描いて、実際に色のついている範囲（px）を測る
+// 縁取りつきの文字を一度描いて、実際に色のついている範囲を、文字の位置（0, 0）からの px で測る
 function measureGlyph(renderer, ch) {
   const m = MARGIN();
   const c = new PIXI.Container();
@@ -45,37 +52,41 @@ function measureGlyph(renderer, ch) {
   }
   texture.destroy(true);
   c.destroy({ children: true });
-  return { w, h, minX, maxX, minY, maxY };
+  return { left: minX - m, right: maxX - m, top: minY - m, bottom: maxY - m, width: maxX - minX + 1 };
 }
 
-// 数字1文字を、ぷっくりとした立体の見た目で1枚の画像にする
-// 下にずらした厚みの影 → 太い縁取りと面 → 下側の影 → 上側のつや の順に重ねる
-// glyphTop, glyphBottom は「8」で測った数字の上と下（縁取りをふくむ）
-function makeGlyph(renderer, ch, size, glyphTop, glyphBottom) {
-  const t = THEME.reveal;
-  const m = MARGIN();
-  const c = new PIXI.Container();
-  const at = (text) => {
-    text.position.set(m, m);
-    return text;
-  };
-  const depth = at(new PIXI.Text({ text: ch, style: glyphStyle(t.depth, t.depth) }));
-  depth.y += t.depthOffset;
-  const base = at(new PIXI.Text({ text: ch, style: glyphStyle(t.face, t.outline) }));
-  const shade = at(new PIXI.Text({ text: ch, style: glyphStyle(t.shade) }));
-  const gloss = at(new PIXI.Text({ text: ch, style: glyphStyle(t.gloss) }));
-  const glyphH = glyphBottom - glyphTop;
-  const shadeMask = new PIXI.Graphics().rect(0, glyphBottom - glyphH * t.shadePart, size.w, size.h).fill(0xffffff);
-  const glossMask = new PIXI.Graphics().rect(0, 0, size.w, glyphTop + glyphH * t.glossPart).fill(0xffffff);
-  shade.mask = shadeMask;
-  gloss.mask = glossMask;
-  c.addChild(depth, base, shade, gloss, shadeMask, glossMask);
+// 1桁：厚みの影、本体、下側の影、上側のつやの文字を、1つの Container にまとめる
+// どの文字も位置は (0, 0)、anchor も同じ。つやと影は、本体と同じ文字をマスクで上と下だけ見せる
+// 数字を変えるときは、4つの文字を同じフレームでいっしょに変える
+class DigitFace extends PIXI.Container {
+  constructor(ref) {
+    super();
+    const t = THEME.reveal;
+    this.depth = new PIXI.Text({ text: '', style: glyphStyle(t.depth, t.depth) });
+    this.depth.y = t.depthOffset; // 厚みの影だけは、少し下にずらす
+    this.body = new PIXI.Text({ text: '', style: glyphStyle(t.face, t.outline) });
+    this.shade = new PIXI.Text({ text: '', style: glyphStyle(t.shade, t.outline) });
+    this.gloss = new PIXI.Text({ text: '', style: glyphStyle(t.gloss, t.outline) });
 
-  // 横は色のついている範囲だけ、縦は数字の上の端から厚みの影の下の端まで
-  const frame = new PIXI.Rectangle(size.minX, glyphTop, size.maxX - size.minX + 1, glyphBottom - glyphTop + t.depthOffset + 1);
-  const texture = renderer.generateTexture({ target: c, frame, resolution: renderer.resolution, antialias: true });
-  c.destroy({ children: true });
-  return texture;
+    // マスク：数字の高さ（「8」で測った上と下）の、上の glossPart と、下の shadePart だけを見せる
+    const glyphH = ref.bottom - ref.top;
+    const wide = t.size * 4;
+    const glossMask = new PIXI.Graphics().rect(-wide, ref.top - wide, wide * 3, wide + glyphH * t.glossPart).fill(0xffffff);
+    const shadeMask = new PIXI.Graphics().rect(-wide, ref.bottom - glyphH * t.shadePart, wide * 3, wide).fill(0xffffff);
+    this.gloss.mask = glossMask;
+    this.shade.mask = shadeMask;
+    this.addChild(this.depth, this.body, this.shade, this.gloss, glossMask, shadeMask);
+    this.ch = null;
+  }
+
+  setChar(ch) {
+    if (ch === this.ch) return;
+    this.ch = ch;
+    this.depth.text = ch;
+    this.body.text = ch;
+    this.shade.text = ch;
+    this.gloss.text = ch;
+  }
 }
 
 export class ScoreReveal {
@@ -87,16 +98,13 @@ export class ScoreReveal {
     this.digits = new PIXI.Container(); // 点数の全体（ここを揺らす）
     this.view.addChild(this.backdrop, this.caption, this.digits);
 
-    // 0〜9 と小数点の画像を、最初に1回だけ作る
-    // 数字の上と下は「8」で測り、どの文字も同じ高さの画像にそろえる（小数点も下の位置がそろう）
-    const ref = measureGlyph(renderer, '8');
-    this.glyphs = {};
-    for (const ch of '0123456789.') {
-      const size = measureGlyph(renderer, ch);
-      this.glyphs[ch] = makeGlyph(renderer, ch, size, ref.minY, ref.maxY);
-    }
-    this.cellW = Math.max(...'0123456789'.split('').map((d) => this.glyphs[d].width));
-    this.cellH = this.glyphs['8'].height; // 1桁の窓の高さ
+    // 0〜9 と小数点の、色のついている範囲を最初に1回だけ測る
+    // 数字の上と下は「8」で測り、どの桁も同じ高さの窓にそろえる（小数点も下の位置がそろう）
+    this.metrics = {};
+    for (const ch of '0123456789.') this.metrics[ch] = measureGlyph(renderer, ch);
+    this.ref = this.metrics['8'];
+    this.cellW = Math.max(...'0123456789'.split('').map((d) => this.metrics[d].width));
+    this.cellH = this.ref.bottom - this.ref.top + THEME.reveal.depthOffset + 1; // 1桁の窓の高さ
     this.gap = THEME.reveal.digitGap; // となりの文字とのすき間（px）
 
     this.slots = [];
@@ -115,14 +123,15 @@ export class ScoreReveal {
     let x = 0;
     for (const ch of text) {
       const isDigit = ch >= '0' && ch <= '9';
-      const w = isDigit ? this.cellW : this.glyphs[ch].width;
+      const w = isDigit ? this.cellW : this.metrics[ch].width;
+      // 1桁の Container。拡大はこの Container にかける
       const slot = new PIXI.Container();
       slot.pivot.set(w / 2, this.cellH / 2);
       slot.position.set(x + w / 2, this.cellH / 2);
       if (isDigit) {
-        // 回る桁：2枚の数字を縦に並べて動かし、桁の枠で切り抜く
-        const a = new PIXI.Sprite(this.glyphs['0']);
-        const b = new PIXI.Sprite(this.glyphs['0']);
+        // 回る桁：今の数字と次の数字の2つの DigitFace を縦に並べて動かし、桁の窓で切り抜く
+        const a = new DigitFace(this.ref);
+        const b = new DigitFace(this.ref);
         const mask = new PIXI.Graphics().rect(0, 0, w, this.cellH).fill(0xffffff);
         const clip = new PIXI.Container();
         clip.addChild(a, b);
@@ -133,7 +142,10 @@ export class ScoreReveal {
           pos: Math.random() * 10, // 回り始めの位置はばらばら
         });
       } else {
-        slot.addChild(new PIXI.Sprite(this.glyphs[ch])); // 小数点は回さない
+        const face = new DigitFace(this.ref); // 小数点は回さない
+        face.setChar(ch);
+        this.placeFace(face, w, 0);
+        slot.addChild(face);
       }
       this.digits.addChild(slot);
       x += w + this.gap;
@@ -235,15 +247,23 @@ export class ScoreReveal {
     this.digits.position.set(this.baseX + this.shake.x * amp, this.baseY + this.shake.y * amp);
   }
 
+  // DigitFace を桁の窓の中に置く：横は数字の見える部分を真ん中に、縦は数字の上の端を窓の上の端に
+  // offsetY は回るときのずれ（窓の高さの何倍か）
+  placeFace(face, w, offsetY) {
+    const m = this.metrics[face.ch];
+    face.position.set((w - m.width) / 2 - m.left, -this.ref.top + offsetY * this.cellH);
+  }
+
   // 回っている桁：今の数字と次の数字を縦に並べ、位置に合わせて下へ流す
+  // 本体、つや、影は DigitFace の中で同じフレームにいっしょに切り替わる
   drawSlots() {
     for (const s of this.slots) {
       const d = Math.floor(s.pos) % 10;
       const frac = s.pos - Math.floor(s.pos);
-      s.a.texture = this.glyphs[String(d)];
-      s.b.texture = this.glyphs[String((d + 1) % 10)];
-      s.a.position.set((s.w - s.a.texture.width) / 2, frac * this.cellH);
-      s.b.position.set((s.w - s.b.texture.width) / 2, (frac - 1) * this.cellH);
+      s.a.setChar(String(d));
+      s.b.setChar(String((d + 1) % 10));
+      this.placeFace(s.a, s.w, frac);
+      this.placeFace(s.b, s.w, frac - 1);
     }
   }
 }
