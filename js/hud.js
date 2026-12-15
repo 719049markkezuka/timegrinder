@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { Score } from './score.js';
 import { THEME } from './theme.js';
-import { makeText, bandText, drawBand, drawBoard } from './gloss.js';
+import { makeText, bandText, drawBand, drawBoard, BlockButton } from './gloss.js';
 
 // 画面の配置（上の表示 → コースの盤面 → 帯 → 速さの見本の盤面）と、
 // 上の表示（ホール番号と平均点のバッジ）、盤面の下の帯（入力、答え合わせ、予想・実際・差）、スコアカード
@@ -42,6 +42,8 @@ export class Hud {
 
     this.areas = null;
     this.mode = 'intro';
+    this.onTitle = null; // スコアカードの TITLE ボタンを押したときに呼ぶ
+    this.titleButton = null;
   }
 
   // 画面を上から順に分ける。コースの単位 → px の倍率（scale）は、盤面がすべて収まる大きさにする
@@ -164,7 +166,7 @@ export class Hud {
   showScorecard(score) {
     this.lastScore = score;
     const sc = this.scorecard;
-    sc.removeChildren().forEach((c) => c.destroy());
+    sc.removeChildren().forEach((c) => c.destroy({ children: true }));
     const t = THEME.card;
     const { w: sw, h: sh } = this.areas.screen;
     const headers = ['HOLE', '予想', '実際', '差', '点数'];
@@ -174,7 +176,9 @@ export class Hud {
     const titleH = THEME.size.cardTitle + 24;
     const tableY = t.padding + titleH;
     const avgY = tableY + t.rowHeight * rows + 20;
-    const cardH = avgY + 50 + THEME.size.label + t.padding;
+    const back = THEME.button.back;
+    const buttonY = avgY + 56;
+    const cardH = buttonY + back.height + THEME.button.depthPx + 16 + THEME.size.label + t.padding;
 
     // 後ろを暗くして、真ん中に盤面
     const g = new PIXI.Graphics();
@@ -224,6 +228,13 @@ export class Hud {
     foot.position.set(cardW / 2, cardH - t.padding / 2);
     card.addChild(foot);
 
+    // TITLE ボタン：押したらスタート画面に戻る
+    this.titleButton = new BlockButton('TITLE', back, () => {
+      if (this.onTitle) this.onTitle();
+    });
+    this.titleButton.position.set(cardW / 2, buttonY + (back.height + THEME.button.depthPx) / 2);
+    card.addChild(this.titleButton);
+
     // 画面に収まるように縮めて、真ん中に置く
     const s = Math.min(1, (sw - 40) / cardW, (sh - 40) / cardH);
     card.scale.set(s);
@@ -233,5 +244,10 @@ export class Hud {
 
   hideScorecard() {
     this.scorecard.visible = false;
+  }
+
+  // 毎フレーム呼ぶ。dtMs は ticker.deltaMS（スコアカードのボタンの動き）
+  update(dtMs) {
+    if (this.scorecard.visible && this.titleButton) this.titleButton.update(dtMs);
   }
 }

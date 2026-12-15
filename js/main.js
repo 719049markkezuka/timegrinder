@@ -6,6 +6,7 @@ import { Hud } from './hud.js';
 import { Sample } from './sample.js';
 import { Prediction, Score } from './score.js';
 import { ScoreReveal } from './scoreReveal.js';
+import { StartScreen } from './startScreen.js';
 import { THEME } from './theme.js';
 
 // ゴールまでの時間予想ゲーム
@@ -31,7 +32,7 @@ app.ticker.minFPS = 0;
 // ネットにつながらないときでも始められるよう、待つのは最大 4 秒
 const FONT_SAMPLE = 'ゴールまで何秒？予想実際差点数平均点の速さ見本：コースボールと同じ'
   + '数字と.で入力Backspaceで1文字消すEnterで送信Rでやり直し後に次ホールスコアカード番から始める単位、／'
-  + 'HOLESCORECARD0123456789.+-|';
+  + 'HOLESCORECARDTIMEGUSRTL0123456789.+-|';
 async function loadFonts() {
   if (!document.fonts) return;
   const f = THEME.font;
@@ -54,7 +55,9 @@ const hud = new Hud();
 const reveal = new ScoreReveal(app.renderer); // 点数の演出（フォントの読み込みのあとに作る）
 app.stage.addChild(background, course.view, ball.view, arrow, sample.view, hud.view, bars.view);
 app.stage.addChild(reveal.view); // 点数の演出
-app.stage.addChild(hud.scorecard); // スコアカードはいちばん手前
+app.stage.addChild(hud.scorecard); // スコアカード
+const startScreen = new StartScreen(app.renderer, () => startGame()); // スタート画面（ロゴと START ボタン）
+app.stage.addChild(startScreen.view); // スタート画面はいちばん手前
 
 // 背景：落ち着いた紺の、ごく弱い縦のグラデーション（細い横の帯を少しずつ色を変えて重ねる）
 function drawBackground(w, h) {
@@ -72,9 +75,9 @@ function drawBackground(w, h) {
 const prediction = new Prediction();
 const score = new Score(HOLES.length);
 
-// 進み方：'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（予想、実際、差を帯に出す）
+// 進み方：'title'（スタート画面）→ 'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（予想、実際、差を帯に出す）
 //         → 'reveal'（点数の演出）→ 'after'（すべての桁が止まって、次を待つ）→ … → 'scorecard'（9ホールの結果）
-let phase = 'input';
+let phase = 'title';
 let introMsLeft = 0; // 「HOLE」の知らせを出しておく残り時間（ミリ秒）
 let nextMsLeft = 0; // 次の段階へ進むまでの残り時間（ミリ秒）
 let lastResult = null; // 今のホールの結果（score.js で計算した値）
@@ -94,6 +97,7 @@ function layout() {
   sample.layout(areas.lane, areas.scale);
   bars.layout(areas.bars);
   reveal.layout(w, h);
+  startScreen.layout(w, h);
 }
 
 // 今のホールを、予想の入力から始める
@@ -146,6 +150,23 @@ function finishHole() {
   console.log(`HOLE ${score.holeNumber}：前もって求めた時間 ${course.expected.seconds.toFixed(3)} 秒、実際 ${actual.toFixed(3)} 秒`);
 }
 
+// スタート画面を出す（ゲームを開いたときと、スコアカードの TITLE ボタン）
+function showTitle() {
+  phase = 'title';
+  reveal.hide();
+  hud.hideScorecard();
+  startScreen.show();
+}
+
+// START：1番ホールから、平均点をリセットして始める
+function startGame() {
+  if (phase !== 'title') return;
+  startScreen.hide();
+  score.reset();
+  startHole();
+}
+hud.onTitle = showTitle;
+
 function goNext() {
   if (score.isLastHole) {
     phase = 'scorecard';
@@ -158,10 +179,19 @@ function goNext() {
 
 layout();
 app.renderer.on('resize', layout);
-startHole();
+startHole(); // 1番ホールを裏で用意しておく
+showTitle();
 
 // 操作：数字と小数点で入力、Backspace で1文字消す、Enter で送信、R でやり直し
 window.addEventListener('keydown', (e) => {
+  // スタート画面：Enter か Space で始める。ほかのキーは使わない
+  if (phase === 'title') {
+    if (e.key === 'Enter' || e.code === 'Space') {
+      e.preventDefault();
+      startGame();
+    }
+    return;
+  }
   if (e.code === 'KeyR') {
     restart();
     return;
@@ -268,4 +298,8 @@ app.ticker.add((ticker) => {
       goNext();
     }
   }
+
+  // スタート画面とスコアカードのボタンの動き
+  startScreen.update(dtMs);
+  hud.update(dtMs);
 });
