@@ -132,10 +132,13 @@ export const THEME = {
     nextRisePx: 40, // 現れるときに、下から浮かび上がる距離（px）
   },
 
-  // ホールが切り替わるときの演出（js/transition.js）：青い背景と、ロゴと同じ文字
+  // ホールが切り替わるときの演出（js/transition.js）：斜めの青い層と、ロゴと同じ文字
   transition: {
-    top: 0x3d7cf0, // 青い背景（上）
-    bottom: 0x2654c8, // 青い背景（下）
+    layerColors: [0x1d3a9a, 0x2c62d8, 0x4d8ff4], // 層の色。奥から、濃い青、青、明るい青
+    slantDeg: 20, // 層の辺の傾き（度）
+    edgeColor: 0xbfdcff, // 層の進む方向の端の、少し明るい細い線
+    edgeWidth: 4, // その線の太さ（px）
+    edgeAlpha: 0.85,
     colors: ['cyan', 'yellow', 'red', 'green'], // 文字の色を順に（青い背景に溶けないよう、青は使わない）
     textScale: 1.25, // ロゴの文字の大きさに対する倍率
     maxWidth: 0.86, // 文字の幅の上限（画面の幅に対する割合）

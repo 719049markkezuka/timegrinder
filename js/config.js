@@ -44,8 +44,11 @@ export const CONFIG = {
     popMs: 300, // 縮んでポンと止まるまで
     popOvershoot: 1.4, // 止まる直前に、少し小さくなりすぎる強さ（0 で行きすぎない）
     holdMs: 800, // 止まってから、そのまま見せる時間
-    slideMs: 500, // 左から右へ抜けるスライドの長さ
-    slideEasePower: 3, // スライドの動き方（ease-in-out の強さ。大きいほど最初と最後がゆっくり、途中が速い）
+    layerCount: 3, // 斜めの層の数（色は theme.js の transition.layerColors を奥から順に）
+    staggerMs: 70, // となりの層が動き始めるまでの間（入るときは奥から、抜けるときは手前から）
+    slideMs: 350, // 1枚の層がスライドする時間
+    enterEasePower: 3, // 入ってくるときの動き方（ease-out の強さ。大きいほど最初が速く、最後がなめらか）
+    exitEasePower: 3, // 抜けるときの動き方（ease-in の強さ。大きいほど最初がゆっくりで、途中から一気に速い）
   },
 
   // 遊び方の画面（js/howToPlay.js）の見本のアニメーション。時間はミリ秒
