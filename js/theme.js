@@ -127,6 +127,20 @@ export const THEME = {
     shakeHitPx: 12, // 1桁が止まった瞬間の揺れの幅（px）
     shakeHitMs: 180, // 止まった瞬間の揺れが収まるまでの時間（ミリ秒）
     shakeStepMs: 30, // 震えの向きを変える間隔（ミリ秒）
+    nextGap: 36, // 点数と NEXT ボタンのすき間（px）
+    nextAppearMs: 380, // NEXT ボタンが下からふわっと現れるまでの時間（ミリ秒）
+    nextRisePx: 40, // 現れるときに、下から浮かび上がる距離（px）
+  },
+
+  // ホールが切り替わるときの演出（js/transition.js）：青い背景と、ロゴと同じ文字
+  transition: {
+    top: 0x3d7cf0, // 青い背景（上）
+    bottom: 0x2654c8, // 青い背景（下）
+    colors: ['cyan', 'yellow', 'red', 'green'], // 文字の色を順に（青い背景に溶けないよう、青は使わない）
+    textScale: 1.25, // ロゴの文字の大きさに対する倍率
+    maxWidth: 0.86, // 文字の幅の上限（画面の幅に対する割合）
+    spaceWidth: 0.32, // 空白の幅（文字の大きさに対する割合）
+    tilt: 0.05, // 1文字ずつの傾き（ラジアン）
   },
 
   // スタート画面（js/startScreen.js）

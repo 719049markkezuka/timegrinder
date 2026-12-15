@@ -1,5 +1,5 @@
 import { THEME } from './theme.js';
-import { makeText } from './gloss.js';
+import { makeText, BlockButton } from './gloss.js';
 
 // 1ホールの点数の演出
 // 画面の中央に点数を大きく出す。最初はすべての桁がスロットマシンのように縦に回り、
@@ -90,13 +90,24 @@ class DigitFace extends PIXI.Container {
 }
 
 export class ScoreReveal {
-  constructor(renderer) {
+  // onNext：点数の下の NEXT ボタンを押したときに呼ぶ。渡さないとき（遊び方の画面の見本）はボタンを出さない
+  constructor(renderer, onNext = null) {
     this.view = new PIXI.Container();
     this.view.visible = false;
     this.backdrop = new PIXI.Graphics();
     this.caption = makeText('', THEME.reveal.captionSize, { color: THEME.reveal.caption, weight: THEME.font.heavy, anchorX: 0.5, anchorY: 1 });
     this.digits = new PIXI.Container(); // 点数の全体（ここを揺らす）
     this.view.addChild(this.backdrop, this.caption, this.digits);
+    // すべての桁が止まって振動が止まったら、点数の下に出す NEXT ボタン（START と同じ見た目と動き）
+    this.nextButton = null;
+    if (onNext) {
+      this.nextButton = new BlockButton('NEXT', THEME.button.next, () => {
+        if (this.nextReady) onNext();
+      });
+      this.nextButton.visible = false;
+      this.view.addChild(this.nextButton);
+    }
+    this.nextMs = null; // ボタンが現れ始めてからの時間（現れる前は null）
 
     // 0〜9 と小数点の、色のついている範囲を最初に1回だけ測る
     // 数字の上と下は「8」で測り、どの桁も同じ高さの窓にそろえる（小数点も下の位置がそろう）
@@ -164,6 +175,7 @@ export class ScoreReveal {
     this.active = true;
     this.finished = false;
     this.view.visible = true;
+    this.hideNext();
     this.layoutDigits();
     this.drawSlots();
   }
@@ -171,6 +183,32 @@ export class ScoreReveal {
   hide() {
     this.active = false;
     this.view.visible = false;
+    this.hideNext();
+  }
+
+  // NEXT ボタンが出て、押せる状態か
+  get nextReady() {
+    return this.active && this.nextMs !== null;
+  }
+
+  hideNext() {
+    this.nextMs = null;
+    if (!this.nextButton) return;
+    this.nextButton.visible = false;
+    this.nextButton.hovered = false;
+    this.nextButton.pressed = false;
+  }
+
+  // NEXT ボタン：下からふわっと浮かび上がり、透明から見えるようになる
+  placeNext() {
+    if (!this.nextButton || this.nextMs === null) return;
+    const t = THEME.reveal;
+    const p = Math.min(1, this.nextMs / t.nextAppearMs);
+    const e = 1 - Math.pow(1 - p, 3);
+    const b = THEME.button.next;
+    const y = this.baseY + this.cellH * this.digits.scale.y + t.nextGap + (b.height + THEME.button.depthPx) / 2;
+    this.nextButton.position.set(this.size.w / 2, y + t.nextRisePx * (1 - e));
+    this.nextButton.alpha = e;
   }
 
   // 画面の大きさが変わったとき
@@ -188,6 +226,7 @@ export class ScoreReveal {
     this.baseY = h / 2 - (this.cellH * s) / 2;
     this.digits.position.set(this.baseX, this.baseY);
     this.caption.position.set(w / 2, this.baseY - 6);
+    this.placeNext();
   }
 
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
@@ -225,6 +264,18 @@ export class ScoreReveal {
 
     this.updateShake(dtMs);
     this.drawSlots();
+
+    // すべての桁が止まり、振動と「ポン」が収まったら、NEXT ボタンを出す
+    if (this.nextButton && this.finished && this.nextMs === null && this.hitMsLeft === 0 && this.slots.every((s) => s.popMs === null)) {
+      this.nextMs = 0;
+      this.nextButton.visible = true;
+    } else if (this.nextMs !== null) {
+      this.nextMs += dtMs;
+    }
+    if (this.nextButton && this.nextMs !== null) {
+      this.placeNext();
+      this.nextButton.update(dtMs);
+    }
     return justFinished;
   }
 

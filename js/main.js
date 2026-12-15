@@ -8,6 +8,7 @@ import { Prediction, Score } from './score.js';
 import { ScoreReveal } from './scoreReveal.js';
 import { StartScreen } from './startScreen.js';
 import { HowToPlay } from './howToPlay.js';
+import { Transition } from './transition.js';
 import { THEME } from './theme.js';
 
 // ゴールまでの時間予想ゲーム
@@ -54,13 +55,15 @@ const arrow = new PIXI.Graphics();
 const sample = new Sample();
 const bars = new Bars();
 const hud = new Hud();
-const reveal = new ScoreReveal(app.renderer); // 点数の演出（フォントの読み込みのあとに作る）
+const reveal = new ScoreReveal(app.renderer, () => goNext()); // 点数の演出と NEXT ボタン（フォントの読み込みのあとに作る）
 app.stage.addChild(background, course.view, ball.view, arrow, sample.view, hud.view, bars.view);
 app.stage.addChild(reveal.view); // 点数の演出
 app.stage.addChild(hud.scorecard); // スコアカード
 const startScreen = new StartScreen(app.renderer, () => showHowTo()); // スタート画面（ロゴと START ボタン）
 const howToPlay = new HowToPlay(app.renderer, () => startGame()); // 遊び方の画面（見本のアニメーションと NEXT ボタン）
-app.stage.addChild(startScreen.view, howToPlay.view); // スタート画面と遊び方の画面はいちばん手前
+app.stage.addChild(startScreen.view, howToPlay.view); // スタート画面と遊び方の画面
+const transition = new Transition(app.renderer); // ホールが切り替わるときの演出
+app.stage.addChild(transition.view); // 切り替えの演出はいちばん手前
 
 // 背景：落ち着いた紺の、ごく弱い縦のグラデーション（細い横の帯を少しずつ色を変えて重ねる）
 function drawBackground(w, h) {
@@ -78,8 +81,9 @@ function drawBackground(w, h) {
 const prediction = new Prediction();
 const score = new Score(HOLES.length);
 
-// 進み方：'title'（スタート画面）→ 'howto'（遊び方の画面）→ 'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（予想、実際、差を帯に出す）
-//         → 'reveal'（点数の演出）→ 'after'（すべての桁が止まって、次を待つ）→ … → 'scorecard'（9ホールの結果）
+// 進み方：'title'（スタート画面）→ 'howto'（遊び方の画面）→ 'transition'（HOLE の紹介）→ 'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（予想、実際、差を帯に出す）
+//         → 'reveal'（点数の演出）→ 'after'（すべての桁が止まり、NEXT を待つ）→ 'transition' → … → 'scorecard'（9ホールの結果）
+// 'transition' の間は、キー入力もボタンも受け付けない
 let phase = 'title';
 let introMsLeft = 0; // 「HOLE」の知らせを出しておく残り時間（ミリ秒）
 let nextMsLeft = 0; // 次の段階へ進むまでの残り時間（ミリ秒）
@@ -102,6 +106,7 @@ function layout() {
   reveal.layout(w, h);
   startScreen.layout(w, h);
   howToPlay.layout(w, h);
+  transition.layout(w, h);
 }
 
 // 今のホールを、予想の入力から始める
@@ -171,23 +176,48 @@ function showHowTo() {
   howToPlay.show();
 }
 
-// NEXT：1番ホールから、平均点をリセットして始める
+// 切り替えの演出：青い画面で覆った下で次の画面を用意し、スライドが終わってから次の段階に進む
+function playTransition(text, prepare, nextPhase) {
+  phase = 'transition';
+  transition.play(text, {
+    onCover: () => {
+      prepare();
+      phase = 'transition'; // startHole() が 'input' にしても、演出が終わるまでは受け付けない
+    },
+    onDone: () => {
+      phase = nextPhase;
+    },
+  });
+}
+
+// 遊び方の画面の NEXT：「HOLE 1」を出して、1番ホールから（平均点をリセットして）始める
 function startGame() {
   if (phase !== 'howto') return;
-  howToPlay.hide();
-  score.reset();
-  startHole();
+  playTransition('HOLE 1', () => {
+    howToPlay.hide();
+    score.reset();
+    startHole();
+  }, 'input');
 }
-hud.onTitle = showTitle;
+hud.onTitle = () => {
+  if (phase === 'scorecard') showTitle();
+};
 
+// 点数の画面の NEXT：次のホールの番号を出して次のホールへ。9番ホールのあとは「RESULT」を出してまとめの画面へ
 function goNext() {
+  if (phase !== 'after' || !reveal.nextReady) return;
   if (score.isLastHole) {
-    phase = 'scorecard';
-    hud.showScorecard(score);
+    playTransition('RESULT', () => {
+      reveal.hide();
+      hud.showScorecard(score);
+    }, 'scorecard');
     return;
   }
-  score.nextHole();
-  startHole();
+  playTransition(`HOLE ${score.holeNumber + 1}`, () => {
+    reveal.hide();
+    score.nextHole();
+    startHole();
+  }, 'input');
 }
 
 layout();
@@ -197,6 +227,17 @@ showTitle();
 
 // 操作：数字と小数点で入力、Backspace で1文字消す、Enter で送信、R でやり直し
 window.addEventListener('keydown', (e) => {
+  // 切り替えの演出の間は、どのキーも受け付けない
+  if (phase === 'transition') {
+    if (e.key === 'Enter' || e.code === 'Space') e.preventDefault();
+    return;
+  }
+  // 点数の画面：NEXT ボタンが出たら、Enter か Space で次へ
+  if (phase === 'after' && (e.key === 'Enter' || e.code === 'Space')) {
+    e.preventDefault();
+    if (!e.repeat) goNext();
+    return;
+  }
   // スタート画面と遊び方の画面：Enter か Space で次へ。ほかのキーは使わない
   if (phase === 'title' || phase === 'howto') {
     if (e.key === 'Enter' || e.code === 'Space') {
@@ -301,21 +342,16 @@ app.ticker.add((ticker) => {
     }
   }
   if (reveal.update(dtMs)) {
-    // すべての桁が止まった：ここで平均点を更新し、2秒後に次へ
+    // すべての桁が止まった：ここで平均点を更新し、NEXT を待つ（ボタンは振動が止まったら点数の下に出る）
     hud.setAverage(score.average);
     phase = 'after';
-    nextMsLeft = CONFIG.course.afterRevealMs;
-  }
-  if (phase === 'after') {
-    nextMsLeft -= dtMs;
-    if (nextMsLeft <= 0) {
-      reveal.hide();
-      goNext();
-    }
   }
 
   // スタート画面、遊び方の画面、スコアカードのボタンの動き
   startScreen.update(dtMs);
   howToPlay.update(dtMs);
   hud.update(dtMs);
+
+  // 切り替えの演出（いちばん最後に進める）
+  transition.update(dtMs);
 });
