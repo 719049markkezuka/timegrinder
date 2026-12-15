@@ -181,6 +181,8 @@ export const THEME = {
     headingScale: 0.42, // ロゴの文字の大きさに対する倍率
     headingTilt: 0.06, // 1文字ずつの傾き（ラジアン）
     demoScreen: { width: 1100, height: 720 }, // 見本のゲーム画面を作るときの大きさ（px）。これを縮めて出す
+    demoMaxWidth: 0.55, // 見本の画面の幅の上限（画面の幅に対する割合）
+    demoMaxHeight: 0.5, // 見本の画面の高さの上限（画面の高さに対する割合）
     demoRadius: 18, // 見本の画面の角の丸さ（px）
     demoRim: 0x8c9ad0, // 見本の画面のふち
     demoRimWidth: 4,
@@ -189,15 +191,17 @@ export const THEME = {
     flash: 0xffffff, // Enter を押したときに帯を光らせる色
     flashAlpha: 0.6,
     flashMs: 350, // 光が消えるまで（ミリ秒）
-    dotRadius: 19, // 1・2・3 の丸い印の半径（px）
-    dotGap: 70, // 印の中心どうしの間（px）
+    dotRadius: 24, // 1・2・3 の丸い印の半径（px）
+    dotGap: 84, // 印の中心どうしの間（px）
     dotOn: 'yellow', // 今の場面の印の色（theme.js の blocks の名前）
     dotOff: 0x2a3566, // ほかの印の色
     dotOffText: 0x7f8cc0,
     dotOutline: 0x22285e,
     dotOutlineWidth: 4,
     dotLine: 0x56679e, // 印をつなぐ線
-    captionSize: 26, // 説明文の大きさ（px）
+    captionSize: 44, // 説明文の大きさ（px）
+    captionOutlineWidth: 9, // 説明文の縁取りの太さ（px）
+    captionGap: 22, // 印と説明文、説明文とボタンのすき間（px）
     captions: ['コースと、ボールの速さを見る', 'ゴールまでの時間を予想して入力', '近いほど高得点（100点満点）'],
     margin: 18, // 画面の上と下のすき間（px）
     gap: 14, // 部品どうしのすき間（px）

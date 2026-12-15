@@ -60,7 +60,7 @@ export class HowToPlay {
     }));
     this.caption = makeText('', t.captionSize, {
       weight: THEME.font.heavy,
-      stroke: { color: THEME.button.textOutline, width: 6 },
+      stroke: { color: THEME.button.textOutline, width: t.captionOutlineWidth },
       anchorX: 0.5,
       anchorY: 0.5,
     });
@@ -166,10 +166,11 @@ export class HowToPlay {
     // 下から：NEXT ボタン、説明文、1・2・3 の印
     const buttonH = btn.height + THEME.button.depthPx;
     const buttonY = height - t.margin - buttonH / 2;
-    const captionY = buttonY - buttonH / 2 - t.gap - t.captionSize / 2;
-    const dotsY = captionY - t.captionSize / 2 - t.gap / 2 - t.dotRadius;
+    const captionY = buttonY - buttonH / 2 - t.captionGap - t.captionSize / 2;
+    const dotsY = captionY - t.captionSize / 2 - t.captionGap - t.dotRadius;
     this.button.position.set(width / 2, buttonY);
     this.caption.position.set(width / 2, captionY);
+    this.captionMaxW = width * 0.94;
     this.dotsY = dotsY;
     this.drawDots();
 
@@ -177,7 +178,8 @@ export class HowToPlay {
     const { width: dw, height: dh } = t.demoScreen;
     const top = t.margin + headingH + t.gap;
     const bottom = dotsY - t.dotRadius - t.gap - t.demoShadowOffset;
-    const s = Math.max(0.1, Math.min((width * 0.92) / dw, (bottom - top) / dh));
+    // 説明文を大きく見せるため、見本の画面は上限（demoMaxWidth、demoMaxHeight）までに小さくおさえる
+    const s = Math.max(0.1, Math.min((width * t.demoMaxWidth) / dw, (height * t.demoMaxHeight) / dh, (bottom - top) / dh));
     const w = dw * s;
     const h = dh * s;
     const x = (width - w) / 2;
@@ -214,6 +216,9 @@ export class HowToPlay {
       num.style.stroke = on ? { color: t.dotOutline, width: 4, join: 'round' } : null;
     }
     this.caption.text = t.captions[active];
+    // 画面がせまいときだけ、幅に収まるように縮める
+    this.caption.scale.set(1);
+    if (this.captionMaxW && this.caption.width > this.captionMaxW) this.caption.scale.set(this.captionMaxW / this.caption.width);
   }
 
   // 場面に入る
