@@ -5,11 +5,9 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #f5f0e1;
+  background: #404f87;
 }
 
 canvas {
   display: block;
-  /* ドット絵：拡大してもぼかさない */
-  image-rendering: pixelated;
 }

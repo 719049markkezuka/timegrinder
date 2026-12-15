@@ -1,20 +1,17 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { P, INK, snap, dotBox, dotFrame, dotCircle } from './pixel.js';
+import { drawBoard, drawBall, makeText } from './gloss.js';
 
-// 速さの見本：障害物のない横長のレーン
+// 速さの見本：盤面の下の小さめの盤面
 // ボールが左から右へ、そのホールと同じ速さで動き、右端に着いたら左端からくり返す
-// コースと同じ倍率（scale）で描くので、画面の上の速さ（1秒あたりのドット数）がコースのボールと同じになる
-// レーンの目盛りは、コースのふちの目盛りと同じ間隔
+// コースと同じ倍率（scale）で描くので、画面の上の速さがコースのボールと同じになる
+// 目盛りは、コースの盤面のマス目と同じ間隔
 export class Sample {
   constructor() {
     this.view = new PIXI.Container();
     this.frame = new PIXI.Graphics();
     this.ball = new PIXI.Graphics();
-    this.caption = new PIXI.Text({
-      text: '',
-      style: { fontFamily: THEME.font.family, fontSize: THEME.size.info, fill: INK },
-    });
+    this.caption = makeText('速さの見本：コースのボールと同じ速さ', THEME.size.label, { color: THEME.sample.captionColor });
     this.view.addChild(this.frame, this.ball, this.caption);
     this.speed = 0; // コースの単位/秒
     this.elapsedMs = 0;
@@ -27,17 +24,18 @@ export class Sample {
   layout(rect, scale) {
     this.rect = rect;
     this.scale = scale;
+    const pad = THEME.board.padding;
     const g = this.frame.clear();
-    dotFrame(g, rect.x - P, rect.y - P, rect.w + P * 2, rect.h + P * 2, INK, 1);
-    const tick = CONFIG.ruler.tickEvery;
-    for (let k = 1; k * tick < CONFIG.course.width; k++) {
-      const tx = rect.x + k * tick * scale;
-      const len = k % 5 === 0 ? P * 4 : P * 2;
-      dotBox(g, tx, rect.y, P, len, INK);
-      dotBox(g, tx, rect.y + rect.h - len, P, len, INK);
+    drawBoard(g, rect.x - pad, rect.y - pad, rect.w + pad * 2, rect.h + pad * 2);
+    // 目盛り：コースのマス目と同じ間隔で、上と下のふちから短い線
+    const cell = CONFIG.course.cell * scale;
+    const len = Math.min(10, rect.h * 0.22);
+    for (let x = rect.x + cell; x < rect.x + rect.w - 0.5; x += cell) {
+      g.moveTo(x, rect.y).lineTo(x, rect.y + len);
+      g.moveTo(x, rect.y + rect.h - len).lineTo(x, rect.y + rect.h);
     }
-    this.caption.position.set(rect.x, rect.y - P * 2 - THEME.size.info);
-    this.updateCaption();
+    g.stroke({ width: 2, color: THEME.sample.tick });
+    this.caption.position.set(rect.x - pad, rect.y - pad - THEME.size.label - 8);
     this.draw();
   }
 
@@ -45,16 +43,6 @@ export class Sample {
   setSpeed(speed) {
     this.speed = speed;
     this.elapsedMs = 0;
-    this.updateCaption();
-  }
-
-  // 画面の上の速さ（ドット/秒）
-  get dotsPerSec() {
-    return (this.speed * this.scale) / P;
-  }
-
-  updateCaption() {
-    this.caption.text = `速さの見本：このホールのボールと同じ速さ（${Math.round(this.dotsPerSec)} ドット/秒）`;
   }
 
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
@@ -68,11 +56,11 @@ export class Sample {
     const r = CONFIG.ball.radius * this.scale;
     if (r !== this.drawnRadius) {
       this.drawnRadius = r;
-      dotCircle(this.ball.clear(), 0, 0, r, INK);
+      drawBall(this.ball.clear(), r);
     }
     // 左端から右端まで（コースの単位）を、経過時間 × 速さだけ進む。右端に着いたら左端から
     const travel = CONFIG.course.width - CONFIG.ball.radius * 2;
     const x = CONFIG.ball.radius + ((this.speed * this.elapsedMs) / 1000) % travel;
-    this.ball.position.set(snap(this.rect.x + x * this.scale), snap(this.rect.y + this.rect.h / 2));
+    this.ball.position.set(this.rect.x + x * this.scale, this.rect.y + this.rect.h / 2);
   }
 }

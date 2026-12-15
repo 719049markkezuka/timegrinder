@@ -1,27 +1,22 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { P, INK, snap, dotBox, dotFrame } from './pixel.js';
+import { drawBar, makeText } from './gloss.js';
 
-// 答え合わせの2本のバー（コースの上の帯に出す）
-// - 予想のバー：予想した秒数の分だけ伸びて止まる（ふちとななめの縞）
-// - 実際のバー：ボールが動いている間伸び、ゴールした瞬間に止まる（ぬりつぶし）
+// 答え合わせの2本のバー（盤面の下の帯の中に出す）
+// - 予想のバー（水色）：予想した秒数の分だけ伸びて止まる
+// - 実際のバー（赤）：ボールが動いている間伸び、ゴールした瞬間に止まる
 // 2本は同じ時間の目盛り（同じ1秒が同じ長さ）。伸び方は ticker の経過時間（deltaMS）で計算する
-function label(value, anchorX = 0, anchorY = 0) {
-  const t = new PIXI.Text({ text: value, style: { fontFamily: THEME.font.family, fontSize: THEME.size.info, fill: INK } });
-  t.anchor.set(anchorX, anchorY);
-  return t;
-}
-
 export class Bars {
   constructor() {
     this.view = new PIXI.Container();
     this.view.visible = false;
     this.g = new PIXI.Graphics();
     this.axisLabels = new PIXI.Container();
-    this.predName = label('予想', 0, 0.5);
-    this.actualName = label('実際', 0, 0.5);
-    this.predValue = label('', 1, 0.5);
-    this.actualValue = label('', 1, 0.5);
+    const t = THEME.bars;
+    this.predName = makeText('予想', THEME.size.label, { color: t.predicted.light, weight: THEME.font.heavy, anchorY: 0.5 });
+    this.actualName = makeText('実際', THEME.size.label, { color: t.actual.light, weight: THEME.font.heavy, anchorY: 0.5 });
+    this.predValue = makeText('', THEME.size.label, { anchorX: 1, anchorY: 0.5 });
+    this.actualValue = makeText('', THEME.size.label, { anchorX: 1, anchorY: 0.5 });
     this.view.addChild(this.g, this.axisLabels, this.predName, this.actualName, this.predValue, this.actualValue);
     this.rect = null;
     this.reset();
@@ -35,20 +30,19 @@ export class Bars {
     this.view.visible = false;
   }
 
-  // rect：コースの上の帯（px）
+  // rect：バーを置く範囲（px）
   layout(rect) {
     this.rect = rect;
-    const b = THEME.bars;
-    this.x0 = rect.x + b.nameDots * P;
-    this.x1 = rect.x + rect.w - b.valueDots * P;
-    this.row1 = rect.y + P;
-    this.row2 = this.row1 + (b.heightDots + b.gapDots) * P;
-    this.axisY = this.row2 + (b.heightDots + b.gapDots) * P;
-    const mid = (b.heightDots * P) / 2;
-    this.predName.position.set(rect.x, Math.round(this.row1 + mid));
-    this.actualName.position.set(rect.x, Math.round(this.row2 + mid));
-    this.predValue.position.set(rect.x + rect.w, Math.round(this.row1 + mid));
-    this.actualValue.position.set(rect.x + rect.w, Math.round(this.row2 + mid));
+    const t = THEME.bars;
+    this.x0 = rect.x + t.nameWidth;
+    this.x1 = rect.x + rect.w - t.valueWidth;
+    this.row1 = rect.y;
+    this.row2 = rect.y + t.height + t.gap;
+    this.axisY = this.row2 + t.height + 4;
+    this.predName.position.set(rect.x, this.row1 + t.height / 2);
+    this.actualName.position.set(rect.x, this.row2 + t.height / 2);
+    this.predValue.position.set(rect.x + rect.w, this.row1 + t.height / 2);
+    this.actualValue.position.set(rect.x + rect.w, this.row2 + t.height / 2);
     if (this.view.visible) {
       this.buildAxis();
       this.draw();
@@ -91,48 +85,40 @@ export class Bars {
     return (this.x1 - this.x0) / this.maxSec;
   }
 
-  // 時間の目盛り：1秒ごとの目盛りと、間隔をあけた秒数の文字
+  // 時間の目盛りの数字：間隔をあけて秒数を書く
   buildAxis() {
     this.axisLabels.removeChildren().forEach((c) => c.destroy());
     const per = this.pxPerSec;
-    const every = [1, 2, 5, 10, 20].find((n) => n * per >= P * 12) ?? 50;
+    const every = [1, 2, 5, 10, 20].find((n) => n * per >= 36) ?? 50;
     for (let s = 0; s <= this.maxSec; s += every) {
-      const t = label(`${s}`, 0.5, 0);
-      t.position.set(Math.round(this.x0 + s * per), this.axisY + P * 3);
+      const t = makeText(`${s}`, THEME.size.label - 2, { color: THEME.bars.tick, anchorX: 0.5 });
+      t.position.set(this.x0 + s * per, this.axisY + 5);
       this.axisLabels.addChild(t);
     }
   }
 
   draw() {
+    const t = THEME.bars;
     const g = this.g.clear();
-    const h = THEME.bars.heightDots * P;
     const per = this.pxPerSec;
+    const w = this.x1 - this.x0;
     const elapsedSec = this.elapsedMs / 1000;
 
-    // 予想のバー：ふちと、ななめの縞
+    // 溝
+    g.roundRect(this.x0, this.row1, w, t.height, t.radius).fill(t.track);
+    g.roundRect(this.x0, this.row2, w, t.height, t.radius).fill(t.track);
+
+    // 予想のバー（水色）と、実際のバー（赤）
     const predSec = Math.min(elapsedSec, this.predicted);
-    const pw = snap(predSec * per);
-    if (pw >= P) {
-      dotFrame(g, this.x0, this.row1, pw, h, INK, 1);
-      const ix0 = Math.round(this.x0 / P);
-      const iy0 = Math.round(this.row1 / P);
-      for (let iy = 1; iy < h / P - 1; iy++) {
-        for (let ix = 1; ix < pw / P - 1; ix++) {
-          if ((ix + iy) % 3 === 0) g.rect((ix0 + ix) * P, (iy0 + iy) * P, P, P);
-        }
-      }
-      g.fill(INK);
-    }
-
-    // 実際のバー：ぬりつぶし
     const actualSec = this.actual ?? elapsedSec;
-    const aw = snap(actualSec * per);
-    if (aw >= P) dotBox(g, this.x0, this.row2, aw, h, INK);
+    if (predSec > 0) drawBar(g, this.x0, this.row1, predSec * per, t.height, t.predicted);
+    if (actualSec > 0) drawBar(g, this.x0, this.row2, actualSec * per, t.height, t.actual);
 
-    // 時間の軸：0秒の縦線と、1秒ごとの目盛り
-    dotBox(g, this.x0 - P, this.row1, P, this.axisY - this.row1, INK);
-    dotBox(g, this.x0, this.axisY, this.x1 - this.x0, P, INK);
-    for (let s = 0; s <= this.maxSec; s += 1) dotBox(g, this.x0 + s * per, this.axisY, P, P * 2, INK);
+    // 1秒ごとの目盛り
+    for (let s = 0; s <= this.maxSec; s += 1) {
+      g.moveTo(this.x0 + s * per, this.axisY).lineTo(this.x0 + s * per, this.axisY + 5);
+    }
+    g.stroke({ width: 2, color: t.tick });
 
     // 右の数字：伸びている間は今の秒数、止まったらその秒数
     this.predValue.text = `${predSec.toFixed(2)} 秒`;

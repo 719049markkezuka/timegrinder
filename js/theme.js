@@ -1,80 +1,133 @@
-// 見た目のテーマ：白黒のドット絵
-// ドットの大きさ、2色、文字の大きさ、演出の見た目の値をここにまとめる
+// 見た目のテーマ：紺の背景、角の丸い盤面、つやのある立体のブロック
+// 色、角の丸さ、つやの強さ、文字の書体と大きさ、配置の大きさをここにまとめる
 // コースの大きさ、速さ、時間などのゲームの値は config.js
 export const THEME = {
-  // 1ドットの大きさ（px）。すべての図形はこの大きさの四角で描く
-  pixel: 4,
+  // 背景：ごく弱い縦のグラデーション
+  background: { top: 0x46568e, bottom: 0x3a4a80 },
 
-  // 色は2色だけ
-  colors: {
-    paper: 0xf5f0e1, // 背景：クリーム色に近い白
-    ink: 0x2b2b2b, // 線、ボール、文字、障害物：濃いグレーに近い黒
+  // 盤面（コースと速さの見本）
+  board: {
+    fill: 0x1f2a55, // 盤面の色
+    rim: 0x56679e, // ふちの色
+    rimWidth: 4, // ふちの太さ（px）
+    radius: 18, // 角の丸さ（px）
+    padding: 8, // ふちからコースまでのすき間（px）
+    grid: 0x2e3a6e, // マス目の線の色
+    gridWidth: 1.5, // マス目の線の太さ（px）
+    shadow: 0x141b3a, // 盤面の下の影
+    shadowOffset: 5, // 影のずれ（px）
   },
 
-  // ドット絵の書体（index.html で読み込み、読み込みが終わってから PixiJS で描く）
-  // DotGothic16 は 16px の倍数で描くと、ドットがくっきりする
-  font: {
-    family: '"DotGothic16", monospace',
+  // ブロック：face（面）、light（上と左のふち）、dark（下と右のふち）
+  blocks: {
+    cyan: { face: 0x3ec4ea, light: 0x9beafb, dark: 0x1e8db6 },
+    blue: { face: 0x4e72e2, light: 0x93abff, dark: 0x2c48ae },
+    red: { face: 0xe0403e, light: 0xff8577, dark: 0xa42329 },
+    yellow: { face: 0xf2b731, light: 0xffdc7e, dark: 0xbf8418 },
+    green: { face: 0x4cc95c, light: 0x97ec97, dark: 0x2a9140 }, // スタート
+  },
+  block: {
+    gap: 2, // ブロックどうしのすき間（px）
+    radius: 4, // 角の丸さ（px）
+    bevel: 0.13, // ふちの太さ（ブロックの大きさに対する割合）
+    gloss: 0.28, // 面の上半分のつやの強さ（白の不透明度）
   },
 
-  // 文字の大きさ（px）。16 の倍数
-  size: {
-    label: 16, // 上の端の項目名
-    value: 32, // 上の端の数字
-    info: 16, // 操作の説明、目盛りの間隔、バーの数字
-    banner: 64, // HOLE や点数の大きな文字
-    bannerDetail: 32, // その下の説明
-    cardTitle: 32, // スコアカードの見出し
-    cardCell: 32, // スコアカードの表
+  // ゴール：黄色の輪。ゆっくり光る
+  goal: {
+    ring: 0xffd54a,
+    light: 0xfff0a8,
+    dark: 0xc79a1c,
+    ringWidth: 0.22, // 輪の太さ（ゴールの半径に対する割合）
+    glow: 0xffe98a,
+    glowAlpha: { min: 0.2, max: 0.6 }, // 光の強さ
+    glowBlur: 14, // 光のにじみ（BlurFilter の強さ）
+    periodMs: 1800, // 光が強くなって弱くなるまでの時間（ミリ秒）
   },
 
-  // 上の端の文字の帯
-  hud: {
-    heightDots: 26, // 帯の高さ（ドット）
-    marginDots: 3, // 画面の端からのすき間（ドット）
-    columns: [1, 2, 1.4, 1.4, 1.4, 1.4, 1.4], // HOLE, 速さ, 予想, 実際, 差, 点数, 平均点 の幅の比
+  // ボール：つやのある白い丸と、上の小さな光の点
+  ball: {
+    face: 0xffffff,
+    shade: 0xc9d2ee, // 下側の影
+    outline: 0x9aa6d4,
+    highlight: 0xffffff,
   },
 
-  // 縦の配置：文字の帯の下に、入力とバーの帯 → コース → 速さの見本
-  layout: {
-    stripDots: 23, // 入力とバーの帯の高さ（ドット）
-    gapDots: 3, // それぞれのあいだのすき間（ドット）
+  // 発射の向きの矢印：車のウインカーのように、点いたり消えたりする「〉」
+  arrow: {
+    color: 0xffffff,
+    count: 3, // 「〉」の数
+    size: 11, // 「〉」の大きさ（px）
+    spacing: 16, // 「〉」の間隔（px）
+    gap: 14, // ボールの縁から最初の「〉」までのすき間（px）
+    width: 4, // 線の太さ（px）
+    onMs: 450, // 点いている時間（ミリ秒）
+    offMs: 350, // 消えている時間（ミリ秒）
+    stepMs: 90, // 点くときに、手前から1つずつ点いていく間隔（ミリ秒）
   },
 
-  // 予想の入力
-  input: {
-    cursorBlinkMs: 500, // カーソルの点滅の周期の半分（ミリ秒）
+  // 画面上部
+  top: {
+    heightPx: 76, // 上の帯の高さ（px）
+    margin: 18, // 画面の端からのすき間（px）
+    holeColor: 0xf4cb5a, // 「HOLE 3」の色
+    badge: { fill: 0xc15cdb, rim: 0x8a4fd0, rimWidth: 4, radius: 22, width: 150, height: 56, gloss: 0.22 },
   },
 
-  // 答え合わせのバー（js/bars.js）
+  // 盤面の下の帯（入力、答え合わせ、結果）
+  band: {
+    fill: 0x6676b0,
+    alpha: 0.55,
+    rim: 0x8c9ad0,
+    rimAlpha: 0.7,
+    radius: 14,
+    heightPx: 150,
+    textColor: 0xffffff,
+    outline: 0x2f5bdb, // 文字の縁取り
+    outlineWidth: 6,
+    accent: 0xffe53b, // 点数の数字
+    cursorBlinkMs: 500, // 入力のカーソルが点いている（消えている）時間（ミリ秒）
+  },
+
+  // 答え合わせのバー
   bars: {
-    heightDots: 5, // バーの太さ（ドット）
-    gapDots: 2, // バーとバーのすき間（ドット）
-    nameDots: 14, // 左の「予想」「実際」の幅（ドット）
-    valueDots: 26, // 右の秒数の幅（ドット）
+    predicted: { face: 0x3ec4ea, light: 0x9beafb, dark: 0x1e8db6 }, // 予想：水色
+    actual: { face: 0xe0403e, light: 0xff8577, dark: 0xa42329 }, // 実際：赤
+    track: 0x1f2a55, // バーの溝
+    height: 20, // バーの太さ（px）
+    gap: 6, // バーとバーのすき間（px）
+    radius: 10, // 角の丸さ（px）
+    nameWidth: 64, // 左のラベルの幅（px）
+    valueWidth: 110, // 右の秒数の幅（px）
+    tick: 0x8c9ad0, // 時間の目盛りの色
   },
 
-  // 飾り（コースの中）
-  scenery: {
-    stars: 16, // 小さな星（＋の形）の数
-    specks: 30, // 小さな点の数
-    clouds: 3, // ゆっくり流れる雲の数
-    cloudSpeed: 12, // 雲の流れる速さ（px/秒）
+  // 速さの見本の盤面
+  sample: {
+    tick: 0x56679e, // 目盛りの色
+    captionColor: 0xc9d3f5,
   },
 
-  // 入力中に、発射の向きを示す点線の矢印
-  aim: {
-    length: 132, // 矢印の長さ（px）
-    gap: 12, // ボールの縁から矢印までのすき間（px）
-    dashDots: 2, // 点線の1つの長さ（ドット）
-    gapDots: 2, // 点線のすき間（ドット）
-    headDots: 4, // 矢じりの大きさ（ドット）
+  // 盤面どうしのすき間（px）
+  layout: { gap: 12, bottom: 12 },
+
+  // 文字：太く丸みのある書体（index.html で読み込み、読み込みが終わってから描く）
+  font: {
+    family: '"M PLUS Rounded 1c", sans-serif',
+    weight: '800',
+    heavy: '900',
+  },
+  size: {
+    hole: 22, // 左上の「HOLE 3」
+    badge: 34, // 平均点
+    badgeLabel: 13, // バッジの上の「平均点」
+    band: 34, // 帯の大きな文字
+    bandSmall: 20, // 帯の小さな文字
+    label: 15, // バーのラベル、目盛りの数字、見本の説明
+    cardTitle: 30, // スコアカードの見出し
+    cardCell: 24, // スコアカードの表
   },
 
-  // ゴールのゲート
-  gate: {
-    dashDots: 3, // 輪の点線の1つの長さ（ドット）
-    blinkMs: 400, // 点線がずれて点滅して見える周期（ミリ秒）
-    flagDots: 7, // 旗の棒の高さ（ドット）
-  },
+  // スコアカードの盤面
+  card: { width: 620, rowHeight: 36, padding: 26 },
 };
