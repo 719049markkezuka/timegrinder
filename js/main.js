@@ -31,11 +31,12 @@ document.body.appendChild(app.canvas);
 // フレームの間があいても deltaMS を切りつめない（ボールとバーが実際の時間からおくれないように）
 app.ticker.minFPS = 0;
 
-// ボールの画像と軌跡の画像（config.js の balls）を、画面を出す前にすべて読み込む（フォントを待つより先に読み込む）
+// ボールの画像と軌跡の画像（config.js の balls）、スタート画面のロゴと壁の画像（config.js の startScreen）を、
+// 画面を出す前にすべて読み込む（フォントを待つより先に読み込む）。スタート画面のアニメーションは読み込みが終わってから始まる
 // 小さく縮めて出すので、ミップマップを作ってなめらかにする
 // 5枚の小さな画像なので、Worker を使わずにふつうに読み込む（Worker での読み込みが終わらない環境があったため）
 PIXI.Assets.setPreferences({ preferWorkers: false });
-const imagePaths = CONFIG.balls.list.flatMap((b) => [b.path, b.trail]);
+const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall];
 await PIXI.Assets.load(imagePaths.map((p) => ({ alias: p, src: p, data: { autoGenerateMipmaps: true } })));
 
 // 太く丸みのある Web フォント（index.html で読み込む M PLUS Rounded 1c）が使えるようになるまで待ってから、PixiJS で文字を描く
@@ -68,7 +69,7 @@ const reveal = new ScoreReveal(app.renderer, () => goNext()); // 点数の演出
 app.stage.addChild(background, course.view, ball.view, arrow, sample.view, hud.view, bars.view);
 app.stage.addChild(reveal.view); // 点数の演出
 app.stage.addChild(hud.scorecard); // スコアカード
-const startScreen = new StartScreen(app.renderer, () => showHowTo()); // スタート画面（ロゴと START ボタン）
+const startScreen = new StartScreen(app.renderer, () => showHowTo()); // スタート画面（壁が割れて、ロゴと START ボタンが出る）
 const howToPlay = new HowToPlay(app.renderer, () => showBallSelect()); // 遊び方の画面（見本のアニメーションと NEXT ボタン）
 const ballSelect = new BallSelect(app.renderer, () => startGame()); // ボール選択の画面（5つのボールと NEXT ボタン）
 app.stage.addChild(startScreen.view, howToPlay.view, ballSelect.view); // スタート画面、遊び方の画面、ボール選択の画面
@@ -275,6 +276,12 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   // スタート画面、遊び方の画面、ボール選択の画面：Enter か Space で次へ。ボール選択の画面では左右キーで選ぶ
+  // スタート画面のアニメーションの途中：どのキーでも、最後の状態（ロゴとボタンが出た状態）まで飛ばす
+  if (phase === 'title' && !startScreen.ready) {
+    e.preventDefault();
+    if (!e.repeat) startScreen.skip();
+    return;
+  }
   if (phase === 'title' || phase === 'howto' || phase === 'select') {
     if (e.key === 'Enter' || e.code === 'Space') {
       e.preventDefault();
