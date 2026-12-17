@@ -301,7 +301,7 @@ export class HowToPlay {
       if (!this.revealStarted && this.barsDoneMs !== null && this.sceneMs >= this.barsDoneMs + ex.revealDelayMs) {
         // 点数の画面と同じ演出で、見本の点数を下の桁から止める
         this.revealStarted = true;
-        this.reveal.start(ex.examplePoints, 1);
+        this.reveal.start(ex.examplePoints, 1, { intro: false }); // 見本は場面の長さに収めるため、切り替わりの演出なしでルーレットから
       }
     } else {
       this.ball.update(dtMs, this.course, null);
