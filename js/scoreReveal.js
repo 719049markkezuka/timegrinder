@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { makeText, BlockButton } from './gloss.js';
+import { makeText, ImageButton, imageButtonSize } from './gloss.js';
 
 // 1ホールの点数の演出：ネオンランプ時計（ニキシー管）
 // 背景の画像（config.js の nixie.background）で画面全体を覆い、その下の木のテーブルの上に時計を置く
@@ -217,7 +217,7 @@ export class ScoreReveal {
     // すべての桁が止まって振動が止まったら、点数の下に出す NEXT ボタン（START と同じ見た目と動き）
     this.nextButton = null;
     if (onNext) {
-      this.nextButton = new BlockButton('NEXT', THEME.button.next, () => {
+      this.nextButton = new ImageButton(CONFIG.buttons.next, () => {
         if (this.nextReady) onNext();
       });
       this.nextButton.visible = false;
@@ -437,8 +437,7 @@ export class ScoreReveal {
     const t = THEME.reveal;
     const p = Math.min(1, this.nextMs / t.nextAppearMs);
     const e = 1 - Math.pow(1 - p, 3);
-    const b = THEME.button.next;
-    const half = (b.height + THEME.button.depthPx) / 2;
+    const half = imageButtonSize(CONFIG.buttons.next).height / 2;
     const below = this.baseY + this.base.texture.height * this.body.scale.y + t.nextGap + half;
     const y = Math.min(below, this.size.h - t.nextMargin - half);
     this.nextButton.position.set(this.size.w / 2, y + t.nextRisePx * (1 - e));

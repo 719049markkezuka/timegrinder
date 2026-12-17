@@ -7,7 +7,7 @@ import { Hud } from './hud.js';
 import { Sample } from './sample.js';
 import { ScoreReveal } from './scoreReveal.js';
 import { LogoLetter, measureLetter } from './startScreen.js';
-import { BlockButton, drawVerticalGradient, makeText } from './gloss.js';
+import { ImageButton, imageButtonSize, drawVerticalGradient, makeText } from './gloss.js';
 
 // 遊び方の画面：スタート画面の START を押したあとに出す
 // 上に「HOW TO PLAY」の見出し、中央にゲーム画面を小さくした見本のアニメーション、
@@ -64,7 +64,7 @@ export class HowToPlay {
       anchorX: 0.5,
       anchorY: 0.5,
     });
-    this.button = new BlockButton('NEXT', THEME.button.next, onNext);
+    this.button = new ImageButton(CONFIG.buttons.next, onNext);
     this.view.addChild(this.background, this.heading, this.shadow, this.demo, this.demoMask, this.frame, this.dots, ...this.dotNumbers, this.caption, this.button);
     this.size = { w: 0, h: 0 };
   }
@@ -161,7 +161,6 @@ export class HowToPlay {
   // 画面の大きさが変わったとき
   layout(width, height) {
     const t = THEME.howToPlay;
-    const btn = THEME.button.next;
     this.size = { w: width, h: height };
     drawVerticalGradient(this.background, width, height, THEME.background.top, THEME.background.bottom);
 
@@ -172,7 +171,7 @@ export class HowToPlay {
     this.heading.position.set(width / 2, t.margin + headingH / 2);
 
     // 下から：NEXT ボタン、説明文、1・2・3 の印
-    const buttonH = btn.height + THEME.button.depthPx;
+    const buttonH = imageButtonSize(CONFIG.buttons.next).height;
     const buttonY = height - t.margin - buttonH / 2;
     const captionY = buttonY - buttonH / 2 - t.captionGap - t.captionSize / 2;
     const dotsY = captionY - t.captionSize / 2 - t.captionGap - t.dotRadius;

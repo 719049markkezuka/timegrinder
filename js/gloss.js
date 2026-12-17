@@ -105,8 +105,7 @@ export function drawVerticalGradient(g, w, h, top, bottom, steps = 48) {
 // 上が明るく下が暗い面、太い縁取り、下に厚みの影。マウスを乗せると少し大きくなり、押すと少し沈む
 // 大きさと沈み方は update(dtMs) で、ticker の経過時間に合わせて目標に近づける
 export class BlockButton extends PIXI.Container {
-  // kind：theme.js の button.start か button.back。onClick：押して離したときに呼ぶ
-  // kind に colors（face、light、dark）、outline、outlineWidth、depth、textColor、textOutline があれば、その色で描く（なければ共通の値）
+  // kind：theme.js の button.back。onClick：押して離したときに呼ぶ
   constructor(label, kind, onClick) {
     super();
     const t = THEME.button;
@@ -116,9 +115,9 @@ export class BlockButton extends PIXI.Container {
     this.top = new PIXI.Container(); // 面と文字（押すと沈む）
     this.faceG = new PIXI.Graphics();
     this.text = makeText(label, kind.textSize, {
-      color: kind.textColor ?? 0xffffff,
+      color: 0xffffff,
       weight: THEME.font.heavy,
-      stroke: { color: kind.textOutline ?? t.textOutline, width: t.textOutlineWidth },
+      stroke: { color: t.textOutline, width: t.textOutlineWidth },
       anchorX: 0.5,
       anchorY: 0.5,
     });
@@ -148,15 +147,15 @@ export class BlockButton extends PIXI.Container {
     const t = THEME.button;
     const { width: w, height: h } = this.kind;
     const k = this.kind;
-    const colors = k.colors ?? THEME.blocks[k.color];
+    const colors = THEME.blocks[k.color];
     const r = t.radius;
-    const ow = k.outlineWidth ?? t.outlineWidth;
-    this.depthG.clear().roundRect(0, t.depthPx, w, h, r).fill(k.depth ?? t.depth);
+    const ow = t.outlineWidth;
+    this.depthG.clear().roundRect(0, t.depthPx, w, h, r).fill(t.depth);
     const g = this.faceG.clear();
     g.roundRect(0, 0, w, h, r).fill(colors.dark);
     g.roundRect(0, 0, w, h * (1 - t.shade), r).fill(colors.face);
     g.roundRect(ow, ow, w - ow * 2, h * t.gloss, r * 0.7).fill(colors.light);
-    g.roundRect(0, 0, w, h, r).stroke({ width: ow, color: k.outline ?? t.outline, alignment: 1 });
+    g.roundRect(0, 0, w, h, r).stroke({ width: ow, color: t.outline, alignment: 1 });
     this.text.position.set(w / 2, h / 2);
     // 拡大は真ん中を中心にする
     this.pivot.set(w / 2, (h + t.depthPx) / 2);
@@ -172,5 +171,70 @@ export class BlockButton extends PIXI.Container {
     this.sinkNow += (sinkTarget - this.sinkNow) * k;
     this.scale.set(this.scaleNow);
     this.top.y = this.sinkNow;
+  }
+}
+
+// 画像のボタン（START と NEXT）の表示の大きさ。幅は config.js の値、縦は画像の比率を保つ
+export function imageButtonSize(kind) {
+  const tex = PIXI.Assets.get(kind.image);
+  return { width: kind.width, height: (kind.width * tex.height) / tex.width };
+}
+
+// 画像のボタン（文字も画像に入っている）。マウスを乗せたら少し大きく明るく、押したら少し沈む
+// kind：config.js の buttons.start か buttons.next。onClick：押して離したときに呼ぶ
+export class ImageButton extends PIXI.Container {
+  constructor(kind, onClick) {
+    super();
+    this.kind = kind;
+    this.onClick = onClick;
+    const { width, height } = imageButtonSize(kind);
+    this.top = new PIXI.Container(); // 画像（押すと沈む）
+    const tex = PIXI.Assets.get(kind.image);
+    this.image = new PIXI.Sprite(tex);
+    this.image.setSize(width, height);
+    // 明るくする：同じ画像を加算合成で重ね、マウスを乗せたときだけ濃くする
+    this.shine = new PIXI.Sprite(tex);
+    this.shine.setSize(width, height);
+    this.shine.blendMode = 'add';
+    this.shine.alpha = 0;
+    this.top.addChild(this.image, this.shine);
+    this.addChild(this.top);
+    // 拡大は真ん中を中心にする
+    this.pivot.set(width / 2, height / 2);
+
+    this.hovered = false;
+    this.pressed = false;
+    this.scaleNow = 1;
+    this.sinkNow = 0;
+    this.brightNow = 0;
+    this.eventMode = 'static';
+    this.cursor = 'pointer';
+    // クリックできる範囲：板の部分の長方形（まわりの透明な部分と両端の飾りは除く）
+    const a = kind.hitArea;
+    this.hitArea = new PIXI.Rectangle(width * a.x, height * a.y, width * a.w, height * a.h);
+    this.on('pointerover', () => { this.hovered = true; });
+    this.on('pointerout', () => { this.hovered = false; this.pressed = false; });
+    this.on('pointerdown', () => { this.pressed = true; });
+    this.on('pointerupoutside', () => { this.pressed = false; });
+    this.on('pointerup', () => {
+      if (!this.pressed) return;
+      this.pressed = false;
+      if (this.onClick) this.onClick();
+    });
+  }
+
+  // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
+  update(dtMs) {
+    const t = THEME.button;
+    const k = 1 - Math.exp(-dtMs / t.easeMs);
+    const scaleTarget = this.hovered ? t.hoverScale : 1;
+    const sinkTarget = this.pressed ? t.pressPx : 0;
+    const brightTarget = this.hovered ? t.hoverBright : 0;
+    this.scaleNow += (scaleTarget - this.scaleNow) * k;
+    this.sinkNow += (sinkTarget - this.sinkNow) * k;
+    this.brightNow += (brightTarget - this.brightNow) * k;
+    this.scale.set(this.scaleNow);
+    this.top.y = this.sinkNow;
+    this.shine.alpha = this.brightNow;
   }
 }

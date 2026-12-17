@@ -256,19 +256,10 @@ export const THEME = {
     glowAlpha: 0.75,
   },
 
-  // ブロックと同じ質感のボタン（START、TITLE）
+  // ボタンの動き（画像のボタン START と NEXT、ブロックと同じ質感の TITLE）
   button: {
-    start: { width: 260, height: 74, textSize: 40, color: 'green' },
-    // スタート画面の START：ロゴに合わせて、濃い緑の面に古い真ちゅうの太い縁取り、金色の文字
-    brass: {
-      width: 280, height: 80, textSize: 42,
-      colors: { face: 0x1f4a3e, light: 0x3f7d66, dark: 0x12302a },
-      outline: 0xc29a48, outlineWidth: 8,
-      depth: 0x5c4520,
-      textColor: 0xf3d48a, textOutline: 0x2b1f0b,
-    },
-    back: { width: 200, height: 54, textSize: 28, color: 'blue' },
-    next: { width: 260, height: 74, textSize: 40, color: 'green' }, // 遊び方の画面の NEXT（START と同じ）
+    back: { width: 200, height: 54, textSize: 28, color: 'blue' }, // スコアカードの TITLE
+    hoverBright: 0.16, // 画像のボタンにマウスを乗せたときの明るさ（同じ画像を加算合成で重ねる濃さ）
     radius: 22, // 角の丸さ（px）
     outline: 0x22285e, // 縁取り
     outlineWidth: 5,
