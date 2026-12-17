@@ -199,10 +199,13 @@ export const THEME = {
     crackColor: 0x15130f, // ひびの線の色
     crackWidth: 5,
     crackLight: 0xc9c3b2, // ひびの下側の明るいふち
-    edgeColor: 0x1b1914, // 割れた壁のふち
-    edgeWidth: 4,
-    crackStep: { min: 34, max: 80 }, // ギザギザの1段の横の長さ（px）
-    crackAmp: 22, // ギザギザの上下の幅（px）
+    edgeColor: 0x1b1914, // 割れた壁のふちの細く暗い影の線
+    edgeWidth: 3,
+    edgeLight: 0xd8d2c2, // その内側（石の側）の細く明るい線（石の厚み）
+    edgeLightWidth: 1.4,
+    edgeLightAlpha: 0.75,
+    edgeLightGap: 0.8, // 暗い線と明るい線のすき間（px）
+    branchWidth: 1.6, // 枝分かれした細いひびの太さ
     chipColors: [0x8a8f86, 0x6e746b, 0xa3a69c, 0x5b6157, 0x7c7466], // 石のかけらの色
     chipSize: { min: 4, max: 11 }, // 石のかけらの大きさ（px）
     dustColor: 0xd9d2bf, // 砂ぼこりの色

@@ -163,6 +163,7 @@ export class StartScreen {
     this.button.hovered = false;
     this.button.pressed = false;
     this.random = makeRandom(this.seed++ * 7919);
+    this.crackSeed = 1000 + Math.floor(Math.random() * 1e9); // 割れ目の形は、開いたときに1回だけ決める
     this.clearParticles();
     this.buildWall();
     this.apply();
@@ -212,27 +213,71 @@ export class StartScreen {
 
   // ---- 壁 ----
 
-  // ひびの線：左の画面外から右の画面外まで、石のブロックが欠けたような段のついたギザギザ（px）
-  makeCrack(w, h) {
-    const t = THEME.startScreen;
-    const rnd = makeRandom(4242 + Math.round(w) * 3 + Math.round(h));
-    const cy = h / 2;
-    const pts = [];
-    let x = -60;
-    let y = cy + (rnd() * 2 - 1) * t.crackAmp * 0.5;
-    pts.push({ x, y });
-    while (x < w + 60) {
-      x += t.crackStep.min + rnd() * (t.crackStep.max - t.crackStep.min);
-      const ny = cy + (rnd() * 2 - 1) * t.crackAmp;
-      if (rnd() < 0.65) {
-        // 段：横に進んでから縦に欠ける
-        pts.push({ x, y });
-        pts.push({ x: x + (rnd() * 2 - 1) * 4, y: ny });
+  // 割れ目の線（px）。左の画面外から右の画面外まで
+  // - 主な通り道は、画面の真ん中の高さに合わせた壁の横の目地（y0）
+  // - ところどころで小さな石の縦の目地に沿って上か下に1段ずれ、少し横に進んでから戻る（階段のような段差）
+  // - 何か所かでは目地を外れて、石を斜めに割って横切る
+  // - 大きな曲がりの上に、小さく不規則なガタつきを重ねる（点の間隔と振れ幅はランダム。ところどころで急に折れる）
+  makeCrack(w, y0, rnd) {
+    const c = CONFIG.startScreen.crack;
+    const between = ([a, b]) => a + rnd() * (b - a);
+    const sign = () => (rnd() < 0.5 ? -1 : 1);
+
+    // 1. 大まかな道すじ（角の点）：目地に沿う横の線、段差、斜めの割れ
+    const macro = [{ x: -70, y: y0, kind: 'joint' }];
+    let x = -70;
+    let level = 0;
+    while (x < w + 70) {
+      const r = rnd();
+      if (level === 0) {
+        if (r < 0.55) {
+          x += between(c.jointRun);
+          macro.push({ x, y: y0, kind: 'joint' });
+        } else if (r < 0.8) {
+          level = sign() * between(c.stepHeight); // 縦の目地に沿って1段ずれる
+          macro.push({ x: x + (rnd() * 2 - 1) * 2, y: y0 + level, kind: 'step' });
+        } else {
+          level = sign() * between(c.diagonalRise); // 石を斜めに割る
+          x += between(c.diagonalRun);
+          macro.push({ x, y: y0 + level, kind: 'diagonal' });
+        }
       } else {
-        // 斜めに割れる
-        pts.push({ x, y: ny });
+        x += between(c.levelRun); // ずれた高さで少し横に進む
+        macro.push({ x, y: y0 + level, kind: 'joint' });
+        level = 0;
+        if (rnd() < 0.6) {
+          macro.push({ x: x + (rnd() * 2 - 1) * 2, y: y0, kind: 'step' }); // 縦の目地で戻る
+        } else {
+          x += between(c.diagonalRun);
+          macro.push({ x, y: y0, kind: 'diagonal' }); // 斜めに割って戻る
+        }
       }
-      y = ny;
+    }
+
+    // 2. 細かい点：角と角の間を、ランダムな間隔で細かく分け、ゆるやかな曲がりと小さなガタつきを足す
+    const pts = [{ x: macro[0].x, y: macro[0].y }];
+    let wobble = 0; // ガタつき（前の点から少しずつ変わる。同じ形の繰り返しにしない）
+    for (let i = 1; i < macro.length; i++) {
+      const a = macro[i - 1];
+      const b = macro[i];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1e-6) continue;
+      const nx = -dy / len; // 線に直角な向き
+      const ny = dx / len;
+      const bow = (b.kind === 'step' ? 0.25 : 1) * c.bend * (rnd() * 2 - 1); // この区間の大きな曲がり
+      let d = 0;
+      while (true) {
+        d += between([c.detailMin, c.detailMax]);
+        if (d >= len) break;
+        const t = d / len;
+        wobble = wobble * 0.55 + (rnd() * 2 - 1) * c.jitter;
+        let off = bow * Math.sin(Math.PI * t) + wobble;
+        if (rnd() < c.kinkChance) off += sign() * c.kink * (0.6 + rnd() * 0.4); // ところどころ急に折れる
+        pts.push({ x: a.x + dx * t + nx * off, y: a.y + dy * t + ny * off });
+      }
+      pts.push({ x: b.x, y: b.y });
     }
     return pts;
   }
@@ -250,7 +295,93 @@ export class StartScreen {
     return this.size.h / 2;
   }
 
-  // 同じ壁の画像を、上と下それぞれギザギザの形のマスクで切り取って、2枚の壁を作る
+  // 割れ目のふちの欠け：上下どちらかの側の、小さな三角や不規則な形
+  // 欠けた部分は、その側の壁から切り取られ、壁が開くときにかけらとして落ちる
+  // 戻り値：{ side（-1 = 上の壁、1 = 下の壁）, from, to（割れ目の点の番号）, apex（欠けの奥の点。1〜2個）}
+  makeChips(pts, w, rnd) {
+    const c = CONFIG.startScreen.crack;
+    const between = ([a, b]) => a + rnd() * (b - a);
+    const chips = [];
+    const used = [];
+    for (let tries = 0; chips.length < c.chips && tries < c.chips * 20; tries++) {
+      const from = Math.floor(rnd() * (pts.length - 2));
+      if (pts[from].x < 20 || pts[from].x > w - 20) continue; // 画面の中だけ
+      // 欠けの幅だけ、割れ目の点を進める
+      const width = between(c.chipWidth);
+      let to = from + 1;
+      while (to < pts.length - 1 && Math.hypot(pts[to].x - pts[from].x, pts[to].y - pts[from].y) < width) to++;
+      if (to - from < 2) continue;
+      if (Math.abs(pts[to].x - pts[from].x) < width * 0.5) continue; // 縦の段差の上は避ける
+      if (used.some(([a, b]) => from <= b + 2 && to >= a - 2)) continue; // ほかの欠けと重ねない
+      const side = rnd() < 0.5 ? -1 : 1;
+      const a = pts[from];
+      const b = pts[to];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      let nx = -dy / len;
+      let ny = dx / len;
+      if (Math.sign(ny) !== side) {
+        nx = -nx;
+        ny = -ny;
+      }
+      // 奥の点：1個なら三角、2個なら不規則な四角
+      const apex = [];
+      const n = rnd() < 0.55 ? 1 : 2;
+      for (let k = 0; k < n; k++) {
+        const t = n === 1 ? 0.3 + rnd() * 0.4 : (k === 0 ? 0.15 + rnd() * 0.3 : 0.55 + rnd() * 0.3);
+        const depth = between(c.chipDepth) * (n === 2 ? 0.8 + rnd() * 0.4 : 1);
+        apex.push({ x: a.x + dx * t + nx * depth, y: a.y + dy * t + ny * depth });
+      }
+      chips.push({ side, from, to, apex });
+      used.push([from, to]);
+    }
+    chips.sort((p, q) => p.from - q.from);
+    return chips;
+  }
+
+  // 片側の壁のふちの線：割れ目の線のうち、その側の欠けの部分を、欠けの奥の点を通るように回り込む
+  // 欠けの形は、このふちの線と割れ目の線の間（すき間も重なりもない）
+  edgeLine(pts, chips, side) {
+    const out = [];
+    let i = 0;
+    for (const chip of chips) {
+      if (chip.side !== side) continue;
+      while (i <= chip.from) out.push(pts[i++]);
+      out.push(...chip.apex);
+      i = chip.to;
+    }
+    while (i < pts.length) out.push(pts[i++]);
+    return out;
+  }
+
+  // 割れ目から上下に枝分かれする細いひび（短く、細かく折れ曲がる）
+  makeBranches(pts, w, rnd) {
+    const c = CONFIG.startScreen.crack;
+    const between = ([a, b]) => a + rnd() * (b - a);
+    const branches = [];
+    for (let tries = 0; branches.length < c.branches && tries < c.branches * 20; tries++) {
+      const p = pts[Math.floor(rnd() * pts.length)];
+      if (p.x < 30 || p.x > w - 30) continue;
+      const side = rnd() < 0.5 ? -1 : 1;
+      const length = between(c.branchLength);
+      let angle = (side < 0 ? -Math.PI / 2 : Math.PI / 2) + (rnd() * 2 - 1) * 0.9;
+      const line = [{ x: p.x, y: p.y }];
+      let d = 0;
+      let q = { x: p.x, y: p.y };
+      while (d < length) {
+        const s = between([c.detailMin, c.detailMax]);
+        angle += (rnd() * 2 - 1) * 0.5;
+        q = { x: q.x + Math.cos(angle) * s, y: q.y + Math.sin(angle) * s };
+        line.push(q);
+        d += s;
+      }
+      branches.push({ side, x: p.x, line });
+    }
+    return branches;
+  }
+
+  // 壁を作る：同じ壁の画像を、上と下それぞれ割れ目の線で作ったマスクで切り取る。欠けの部分は別のかけらにする
   buildWall() {
     this.destroyWall();
     const { w, h } = this.size;
@@ -262,42 +393,109 @@ export class StartScreen {
     const c = CONFIG.startScreen;
     const m = Math.max(c.impactShake.px, c.logoShake.px, c.stepShake.px) + 4; // 揺れても端が見えないように、少し大きく敷く
     const tex = PIXI.Assets.get(c.wall);
-    // 画面の縦横比に合わせて、すき間なく覆う（はみ出した分は切れる）
-    const scale = Math.max((w + m * 2) / tex.width, (h + m * 2) / tex.height);
-    this.crackPts = this.makeCrack(w, h);
-    const halves = ['top', 'bottom'].map((side) => {
+
+    // 壁の画像の横の目地を、画面の真ん中の高さに合わせる。上下と左右がすき間なく覆われる大きさにする
+    const joints = c.crack.joints.map((j) => (j / c.crack.imageSize) * tex.height);
+    const joint = joints.reduce((best, j) => (Math.min(j, tex.height - j) > Math.min(best, tex.height - best) ? j : best));
+    const room = Math.min(joint, tex.height - joint); // 目地から画像の上か下の端までの短いほう
+    const scale = Math.max((w + m * 2) / tex.width, (h / 2 + m) / room);
+    const y0 = h / 2;
+    const placeSprite = (sprite) => {
+      sprite.anchor.set(0.5, joint / tex.height);
+      sprite.scale.set(scale);
+      sprite.position.set(w / 2, y0);
+    };
+
+    // 割れ目の形は、スタート画面を開いたときの seed で決まる（開くたびに変わらない）
+    const rnd = makeRandom(this.crackSeed);
+    const pts = this.makeCrack(w, y0, rnd);
+    const chips = this.makeChips(pts, w, rnd);
+    const branches = this.makeBranches(pts, w, rnd);
+    this.crackPts = pts;
+
+    const strokeLine = (g, line, dy, width, color, alpha = 1) => {
+      g.moveTo(line[0].x, line[0].y + dy);
+      for (const p of line) g.lineTo(p.x, p.y + dy);
+      g.stroke({ width, color, alpha, join: 'round', cap: 'round' });
+    };
+
+    // 上の壁と下の壁
+    const halves = [-1, 1].map((side) => {
       const half = new PIXI.Container();
       const sprite = new PIXI.Sprite(tex);
-      sprite.anchor.set(0.5);
-      sprite.scale.set(scale);
-      sprite.position.set(w / 2, h / 2);
-      const mask = new PIXI.Graphics();
-      const edgeY = side === 'top' ? -m - 10 : h + m + 10;
-      const poly = [-m - 70, edgeY, w + m + 70, edgeY];
-      for (let i = this.crackPts.length - 1; i >= 0; i--) poly.push(this.crackPts[i].x, this.crackPts[i].y);
-      mask.poly(poly).fill(0xffffff);
+      placeSprite(sprite);
+      const line = this.edgeLine(pts, chips, side);
+      const outer = side < 0 ? -m - 10 : h + m + 10;
+      const poly = [-m - 80, outer, w + m + 80, outer];
+      for (let i = line.length - 1; i >= 0; i--) poly.push(line[i].x, line[i].y);
+      const mask = new PIXI.Graphics().poly(poly).fill(0xffffff);
       sprite.mask = mask;
-      // 割れたふち：濃い線
+      // 割れたふち：細く暗い影の線と、その内側（石の側）に細く明るい線。開き始めてから見せる
       const edge = new PIXI.Graphics();
-      edge.moveTo(this.crackPts[0].x, this.crackPts[0].y);
-      for (const p of this.crackPts) edge.lineTo(p.x, p.y);
-      edge.stroke({ width: t.edgeWidth, color: t.edgeColor, join: 'round' });
+      strokeLine(edge, line, 0, t.edgeWidth, t.edgeColor);
+      strokeLine(edge, line, side * (t.edgeWidth * 0.5 + t.edgeLightGap), t.edgeLightWidth, t.edgeLight, t.edgeLightAlpha);
       edge.visible = false;
-      half.addChild(sprite, mask, edge);
+      // 枝分かれした細いひび（その側の壁に付いて動く）
+      const cracks = branches.filter((b) => b.side === side).map((b) => {
+        const g = new PIXI.Graphics();
+        strokeLine(g, b.line, 0, t.branchWidth, t.crackColor, 0.9);
+        g.visible = false;
+        g.branchX = b.x;
+        return g;
+      });
+      half.addChild(sprite, mask, ...cracks, edge);
       half.edge = edge;
+      half.cracks = cracks;
       return half;
     });
-    this.wall = { top: halves[0], bottom: halves[1] };
-    this.wallLayer.addChild(halves[0], halves[1], this.crack);
+
+    // 欠けたかけら：割れ目の線と、その側のふちの線の間の形。開き始めたら落ちる
+    const pieces = chips.map((chip) => {
+      const piece = new PIXI.Container();
+      const sprite = new PIXI.Sprite(tex);
+      placeSprite(sprite);
+      const shape = [pts[chip.from], ...chip.apex, ...pts.slice(chip.from + 1, chip.to + 1).reverse()];
+      const flat = shape.flatMap((p) => [p.x, p.y]);
+      const mask = new PIXI.Graphics().poly(flat).fill(0xffffff);
+      sprite.mask = mask;
+      const edge = new PIXI.Graphics().poly(flat).stroke({ width: 1.5, color: t.edgeColor, alpha: 0.8 });
+      edge.visible = false;
+      // 回転は、かけらの真ん中を中心にする
+      const cx = shape.reduce((s, p) => s + p.x, 0) / shape.length;
+      const cy = shape.reduce((s, p) => s + p.y, 0) / shape.length;
+      piece.pivot.set(cx, cy);
+      piece.position.set(cx, cy);
+      piece.addChild(sprite, mask, edge);
+      piece.edge = edge;
+      piece.fall = { vx: (rnd() * 2 - 1) * 70, vy: chip.side < 0 ? 40 : 0, vr: (rnd() * 2 - 1) * 5, started: false };
+      return piece;
+    });
+
+    this.wall = { top: halves[0], bottom: halves[1], pieces };
+    this.wallLayer.addChild(halves[0], halves[1], ...pieces, this.crack);
   }
 
   destroyWall() {
     if (this.wall && !this.wall.pending) {
       this.wall.top.destroy({ children: true });
       this.wall.bottom.destroy({ children: true });
+      for (const p of this.wall.pieces) p.destroy({ children: true });
     }
     this.wall = null;
     this.crack.clear();
+  }
+
+  // 欠けたかけらを落とす（開き始めてから。dtMs は ticker.deltaMS）
+  updatePieces(dtMs) {
+    if (!this.wall || this.wall.pending || this.ms < this.timeline.steps[0].start) return;
+    const dt = dtMs / 1000;
+    for (const p of this.wall.pieces) {
+      p.edge.visible = true;
+      p.fall.vy += THEME.startScreen.gravity * dt;
+      p.x += p.fall.vx * dt;
+      p.y += p.fall.vy * dt;
+      p.rotation += p.fall.vr * dt;
+    }
   }
 
   // ---- かけらと砂ぼこり ----
@@ -444,7 +642,13 @@ export class StartScreen {
         const split = ms >= tl.steps[0].start;
         this.wall.top.edge.visible = split;
         this.wall.bottom.edge.visible = split;
-        this.drawCrack(split ? 0 : Math.min(1, Math.max(0, (ms - c.crackAtMs) / c.crackGrowMs)), ms >= c.crackAtMs && !split);
+        // ひびは「ガン」の瞬間に入り、真ん中から左右へ走る。枝分かれした細いひびも、ひびが届いたところから見せる
+        const grow = Math.min(1, Math.max(0, (ms - c.crackAtMs) / c.crackGrowMs));
+        const reach = ms >= c.crackAtMs ? grow * (w / 2 + 80) : -1;
+        for (const half of [this.wall.top, this.wall.bottom]) {
+          for (const g of half.cracks) g.visible = Math.abs(g.branchX - w / 2) <= reach;
+        }
+        this.drawCrack(split ? 0 : grow, ms >= c.crackAtMs && !split);
       }
     }
 
@@ -501,7 +705,7 @@ export class StartScreen {
       for (const p of pts) g.lineTo(p.x, p.y + dy);
       g.stroke({ width, color, alpha, join: 'round', cap: 'round' });
     };
-    line(t.crackWidth * 0.5, t.crackWidth * 0.6, t.crackLight, 0.6); // 下側の明るいふち
+    line(t.crackWidth * 0.5 + 1, t.edgeLightWidth, t.crackLight, 0.6); // 下側の明るいふち
     line(0, t.crackWidth, t.crackColor, 1);
   }
 
@@ -513,6 +717,7 @@ export class StartScreen {
     this.ms += dtMs;
     this.fireEvents(from, this.ms);
     this.updateParticles(dtMs);
+    this.updatePieces(dtMs);
     this.apply();
     this.button.update(dtMs);
   }
