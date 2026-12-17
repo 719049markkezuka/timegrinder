@@ -20,16 +20,29 @@ export const CONFIG = {
   },
 
   // ボールの種類（js/ballSelect.js で選ぶ）。画像は背景が透明な正方形の PNG。パスは相対パスで書く
+  // trail は、そのボールの軌跡の画像（横長、背景が透明な PNG。同じ動物の画像を組み合わせる）
   // 並びは選択の画面の左から右の順。最初に選ばれているのは defaultId
   balls: {
     defaultId: 'dragon',
     list: [
-      { id: 'dragon', name: 'DRAGON', path: 'assets/images/balls/dragon.png' },
-      { id: 'turtle', name: 'TURTLE', path: 'assets/images/balls/turtle.png' },
-      { id: 'rooster', name: 'ROOSTER', path: 'assets/images/balls/rooster.png' },
-      { id: 'rabbit', name: 'RABBIT', path: 'assets/images/balls/rabbit.png' },
-      { id: 'bird', name: 'BIRD', path: 'assets/images/balls/bird.png' },
+      { id: 'dragon', name: 'DRAGON', path: 'assets/images/balls/dragon.png', trail: 'assets/images/trails/trail-dragon.png' },
+      { id: 'turtle', name: 'TURTLE', path: 'assets/images/balls/turtle.png', trail: 'assets/images/trails/trail-turtle.png' },
+      { id: 'rooster', name: 'ROOSTER', path: 'assets/images/balls/rooster.png', trail: 'assets/images/trails/trail-rooster.png' },
+      { id: 'rabbit', name: 'RABBIT', path: 'assets/images/balls/rabbit.png', trail: 'assets/images/trails/trail-rabbit.png' },
+      { id: 'bird', name: 'BIRD', path: 'assets/images/balls/bird.png', trail: 'assets/images/trails/trail-bird.png' },
     ],
+  },
+
+  // ボールの軌跡（js/trail.js）：ボールが spacing 進むごとに、その場所に軌跡の画像を1枚置き、その場で消していく（残像）
+  // 大きさと間隔はコースの単位（画面では倍率 scale をかけた px）
+  trail: {
+    width: 110, // 軌跡の画像1枚の横幅。高さは画像の縦横の比で決まる
+    spacing: 55, // 画像を置く間隔（横幅の半分。となりの画像と重なって、道すじが途切れない）
+    anchor: 0.75, // 画像のどこをボールの位置に合わせるか（0 = 後ろの端、1 = 前の端）
+    fadeMs: 500, // 置いてから、透明になって消えるまでの時間（ミリ秒）
+    stretch: 0.35, // 消えるまでに横に伸びる割合（0.35 = 横幅の 35% 伸びる）
+    startAlpha: 0.95, // 置いた瞬間の濃さ
+    fadePower: 1.5, // 透明になり方（大きいほど早く薄くなる）
   },
 
   // ボールの動きの計算

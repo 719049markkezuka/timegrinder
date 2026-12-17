@@ -1,6 +1,7 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
 import { drawBoard, makeText } from './gloss.js';
+import { Trail } from './trail.js';
 
 // 速さの見本：盤面の下の小さめの盤面
 // ボールが左から右へ、そのホールと同じ速さで動き、右端に着いたら左端からくり返す
@@ -13,7 +14,9 @@ export class Sample {
     this.ball = new PIXI.Sprite(); // 選んだボールの画像（コースのボールと同じ直径）
     this.ball.anchor.set(0.5);
     this.caption = makeText('速さの見本：コースのボールと同じ速さ', THEME.size.label, { color: THEME.sample.captionColor });
-    this.view.addChild(this.frame, this.ball, this.caption);
+    this.trail = new Trail(); // 軌跡の残像（コースのボールと同じ。ボールの下に描く）
+    this.view.addChild(this.frame, this.trail.view, this.ball, this.caption);
+    this.lastX = null; // 前のフレームの位置（右端から左端に戻ったことを知るため）
     this.speed = 0; // コースの単位/秒
     this.elapsedMs = 0;
     this.rect = null;
@@ -47,15 +50,23 @@ export class Sample {
     this.draw();
   }
 
+  // 選んだボールの軌跡の画像にする
+  setTrailTexture(texture) {
+    this.trail.setTexture(texture);
+  }
+
   // ホールが変わったとき：そのホールの速さで、左端から動かし直す
   setSpeed(speed) {
     this.speed = speed;
     this.elapsedMs = 0;
+    this.trail.reset();
+    this.lastX = null;
   }
 
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
   update(dtMs) {
     this.elapsedMs += dtMs;
+    this.trail.update(dtMs);
     this.draw();
   }
 
@@ -71,5 +82,13 @@ export class Sample {
     const travel = CONFIG.course.width - CONFIG.ball.radius * 2;
     const x = CONFIG.ball.radius + ((this.speed * this.elapsedMs) / 1000) % travel;
     this.ball.position.set(this.rect.x + x * this.scale, this.rect.y + this.rect.h / 2);
+
+    // 軌跡：右端から左端に戻ったら、道すじをいったん切る（右端に置いた残像は、その場で消えていく）
+    // 位置はレーンの左端からのコースの単位
+    if (this.lastX !== null && x < this.lastX) this.trail.cut();
+    this.lastX = x;
+    this.trail.record(x, 0);
+    const cy = this.rect.y + this.rect.h / 2;
+    this.trail.draw((px, py) => ({ x: this.rect.x + px * this.scale, y: cy + py * this.scale }), this.scale);
   }
 }

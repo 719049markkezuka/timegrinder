@@ -9,6 +9,7 @@ import { ScoreReveal } from './scoreReveal.js';
 import { StartScreen } from './startScreen.js';
 import { HowToPlay } from './howToPlay.js';
 import { BallSelect } from './ballSelect.js';
+import { trailTexture } from './trail.js';
 import { Transition } from './transition.js';
 import { THEME } from './theme.js';
 
@@ -30,11 +31,12 @@ document.body.appendChild(app.canvas);
 // フレームの間があいても deltaMS を切りつめない（ボールとバーが実際の時間からおくれないように）
 app.ticker.minFPS = 0;
 
-// ボールの画像（config.js の balls）を、画面を出す前にすべて読み込む（フォントを待つより先に読み込む）
+// ボールの画像と軌跡の画像（config.js の balls）を、画面を出す前にすべて読み込む（フォントを待つより先に読み込む）
 // 小さく縮めて出すので、ミップマップを作ってなめらかにする
 // 5枚の小さな画像なので、Worker を使わずにふつうに読み込む（Worker での読み込みが終わらない環境があったため）
 PIXI.Assets.setPreferences({ preferWorkers: false });
-await PIXI.Assets.load(CONFIG.balls.list.map((b) => ({ alias: b.path, src: b.path, data: { autoGenerateMipmaps: true } })));
+const imagePaths = CONFIG.balls.list.flatMap((b) => [b.path, b.trail]);
+await PIXI.Assets.load(imagePaths.map((p) => ({ alias: p, src: p, data: { autoGenerateMipmaps: true } })));
 
 // 太く丸みのある Web フォント（index.html で読み込む M PLUS Rounded 1c）が使えるようになるまで待ってから、PixiJS で文字を描く
 // 日本語の字は使う字だけが読み込まれるので、画面に出す字をまとめて渡す
@@ -108,9 +110,12 @@ function applyBall(id) {
   const info = CONFIG.balls.list.find((b) => b.id === id) ?? CONFIG.balls.list[0];
   ballId = info.id;
   const texture = PIXI.Assets.get(info.path);
+  const trail = trailTexture(info.trail);
   ball.setTexture(texture);
   sample.setTexture(texture);
-  howToPlay.setBallTexture(texture);
+  ball.setTrailTexture(trail);
+  sample.setTrailTexture(trail);
+  howToPlay.setBallTexture(texture, trail);
 }
 applyBall(ballId);
 
