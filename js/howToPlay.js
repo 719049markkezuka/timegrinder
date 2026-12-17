@@ -248,6 +248,7 @@ export class HowToPlay {
       this.flash.alpha = 0;
       this.hud.showRunning(Number(ex.examplePrediction));
       this.ball.launch();
+      this.course.flashStart(); // スタートの輪が一瞬光って広がる（本物と同じ）
       this.bars.start(Number(ex.examplePrediction), this.course.expected.seconds);
     }
     if (this.size.w) this.drawDots();

@@ -319,6 +319,7 @@ app.ticker.add((ticker) => {
     launchPending = false;
     launchTime = performance.now();
     ball.launch();
+    course.flashStart(); // スタートの輪が一瞬光って広がる（見た目だけ。時間の計測には関係しない）
     bars.start(predicted, course.expected.seconds);
   }
 
