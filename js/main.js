@@ -8,6 +8,7 @@ import { Prediction, Score } from './score.js';
 import { ScoreReveal } from './scoreReveal.js';
 import { StartScreen } from './startScreen.js';
 import { HowToPlay } from './howToPlay.js';
+import { BallSelect } from './ballSelect.js';
 import { Transition } from './transition.js';
 import { THEME } from './theme.js';
 
@@ -29,13 +30,19 @@ document.body.appendChild(app.canvas);
 // フレームの間があいても deltaMS を切りつめない（ボールとバーが実際の時間からおくれないように）
 app.ticker.minFPS = 0;
 
+// ボールの画像（config.js の balls）を、画面を出す前にすべて読み込む（フォントを待つより先に読み込む）
+// 小さく縮めて出すので、ミップマップを作ってなめらかにする
+// 5枚の小さな画像なので、Worker を使わずにふつうに読み込む（Worker での読み込みが終わらない環境があったため）
+PIXI.Assets.setPreferences({ preferWorkers: false });
+await PIXI.Assets.load(CONFIG.balls.list.map((b) => ({ alias: b.path, src: b.path, data: { autoGenerateMipmaps: true } })));
+
 // 太く丸みのある Web フォント（index.html で読み込む M PLUS Rounded 1c）が使えるようになるまで待ってから、PixiJS で文字を描く
 // 日本語の字は使う字だけが読み込まれるので、画面に出す字をまとめて渡す
 // ネットにつながらないときでも始められるよう、待つのは最大 4 秒
 const FONT_SAMPLE = 'ゴールまで何秒？予想実際差点数平均点の速さ見本：コースボールと同じ'
   + '数字と.で入力Backspaceで1文字消すEnterで送信Rでやり直し後に次ホールスコアカード番から始める単位、／'
   + 'コースと、ボールの速さを見るゴールまでの時間を予想して入力近いほど高得点（100点満点）'
-  + 'HOLESCORECARDTIMEGUSRTLHOWPYNX0123456789.+-|';
+  + 'HOLESCORECARDTIMEGUSRTLHOWPYNXBI0123456789.+-|';
 async function loadFonts() {
   if (!document.fonts) return;
   const f = THEME.font;
@@ -60,8 +67,9 @@ app.stage.addChild(background, course.view, ball.view, arrow, sample.view, hud.v
 app.stage.addChild(reveal.view); // 点数の演出
 app.stage.addChild(hud.scorecard); // スコアカード
 const startScreen = new StartScreen(app.renderer, () => showHowTo()); // スタート画面（ロゴと START ボタン）
-const howToPlay = new HowToPlay(app.renderer, () => startGame()); // 遊び方の画面（見本のアニメーションと NEXT ボタン）
-app.stage.addChild(startScreen.view, howToPlay.view); // スタート画面と遊び方の画面
+const howToPlay = new HowToPlay(app.renderer, () => showBallSelect()); // 遊び方の画面（見本のアニメーションと NEXT ボタン）
+const ballSelect = new BallSelect(app.renderer, () => startGame()); // ボール選択の画面（5つのボールと NEXT ボタン）
+app.stage.addChild(startScreen.view, howToPlay.view, ballSelect.view); // スタート画面、遊び方の画面、ボール選択の画面
 const transition = new Transition(app.renderer); // ホールが切り替わるときの演出
 app.stage.addChild(transition.view); // 切り替えの演出はいちばん手前
 
@@ -81,7 +89,7 @@ function drawBackground(w, h) {
 const prediction = new Prediction();
 const score = new Score(HOLES.length);
 
-// 進み方：'title'（スタート画面）→ 'howto'（遊び方の画面）→ 'transition'（HOLE の紹介）→ 'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（予想、実際、差を帯に出す）
+// 進み方：'title'（スタート画面）→ 'howto'（遊び方の画面）→ 'select'（ボール選択の画面）→ 'transition'（HOLE の紹介）→ 'input'（予想を入れる）→ 'running'（ボールとバーが動く）→ 'result'（予想、実際、差を帯に出す）
 //         → 'reveal'（点数の演出）→ 'after'（すべての桁が止まり、NEXT を待つ）→ 'transition' → … → 'scorecard'（9ホールの結果）
 // 'transition' の間は、キー入力もボタンも受け付けない
 let phase = 'title';
@@ -93,6 +101,18 @@ let launchPending = false; // 送信した。次のフレームでボールを�
 let launchTime = 0; // ボールが動き始めた瞬間の performance.now()
 let actual = null; // 実際にかかった時間（秒）
 let arrowMs = 0; // 向きの矢印の点滅のための経過時間（ミリ秒）
+let ballId = CONFIG.balls.defaultId; // 選んだボール。TITLE に戻っても覚えておく
+
+// 選んだボールの画像を、コースのボール、速さの見本のボール、遊び方の画面の見本のボールに使う（見た目だけ）
+function applyBall(id) {
+  const info = CONFIG.balls.list.find((b) => b.id === id) ?? CONFIG.balls.list[0];
+  ballId = info.id;
+  const texture = PIXI.Assets.get(info.path);
+  ball.setTexture(texture);
+  sample.setTexture(texture);
+  howToPlay.setBallTexture(texture);
+}
+applyBall(ballId);
 
 // 画面の大きさが変わっても配置を保つ
 function layout() {
@@ -106,6 +126,7 @@ function layout() {
   reveal.layout(w, h);
   startScreen.layout(w, h);
   howToPlay.layout(w, h);
+  ballSelect.layout(w, h);
   transition.layout(w, h);
 }
 
@@ -165,6 +186,7 @@ function showTitle() {
   reveal.hide();
   hud.hideScorecard();
   howToPlay.hide();
+  ballSelect.hide();
   startScreen.show();
 }
 
@@ -190,11 +212,20 @@ function playTransition(text, prepare, nextPhase) {
   });
 }
 
-// 遊び方の画面の NEXT：「HOLE 1」を出して、1番ホールから（平均点をリセットして）始める
-function startGame() {
+// 遊び方の画面の NEXT：ボール選択の画面を出す。前に選んだボールを選んだ状態で
+function showBallSelect() {
   if (phase !== 'howto') return;
+  phase = 'select';
+  howToPlay.hide();
+  ballSelect.show(ballId);
+}
+
+// ボール選択の画面の NEXT：選んだボールにして、「HOLE 1」を出して、1番ホールから（平均点をリセットして）始める
+function startGame() {
+  if (phase !== 'select') return;
+  applyBall(ballSelect.selected.id);
   playTransition('HOLE 1', () => {
-    howToPlay.hide();
+    ballSelect.hide();
     score.reset();
     startHole();
   }, 'input');
@@ -238,13 +269,17 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) goNext();
     return;
   }
-  // スタート画面と遊び方の画面：Enter か Space で次へ。ほかのキーは使わない
-  if (phase === 'title' || phase === 'howto') {
+  // スタート画面、遊び方の画面、ボール選択の画面：Enter か Space で次へ。ボール選択の画面では左右キーで選ぶ
+  if (phase === 'title' || phase === 'howto' || phase === 'select') {
     if (e.key === 'Enter' || e.code === 'Space') {
       e.preventDefault();
-      if (e.repeat) return; // 押しっぱなしで2つの画面を飛ばさない
+      if (e.repeat) return; // 押しっぱなしで画面を飛ばさない
       if (phase === 'title') showHowTo();
+      else if (phase === 'howto') showBallSelect();
       else startGame();
+    } else if (phase === 'select' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      ballSelect.move(e.key === 'ArrowLeft' ? -1 : 1);
     }
     return;
   }
@@ -348,9 +383,10 @@ app.ticker.add((ticker) => {
     phase = 'after';
   }
 
-  // スタート画面、遊び方の画面、スコアカードのボタンの動き
+  // スタート画面、遊び方の画面、ボール選択の画面、スコアカードのボタンの動き
   startScreen.update(dtMs);
   howToPlay.update(dtMs);
+  ballSelect.update(dtMs);
   hud.update(dtMs);
 
   // 切り替えの演出（いちばん最後に進める）

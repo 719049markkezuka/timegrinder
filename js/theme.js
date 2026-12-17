@@ -240,6 +240,34 @@ export const THEME = {
     gap: 14, // 部品どうしのすき間（px）
   },
 
+  // ボール選択の画面（js/ballSelect.js）
+  ballSelect: {
+    heading: 'CHOOSE YOUR BALL', // 見出し（ロゴと同じ文字を小さく）
+    headingScale: 0.42, // ロゴの文字の大きさに対する倍率
+    headingTilt: 0.06, // 1文字ずつの傾き（ラジアン）
+    ballSize: 170, // ボールの画像の直径（px）。画面がせまいときは縮める
+    ballGap: 44, // ボールどうしのすき間（px）
+    maxWidth: 0.92, // 5つのボールの並びの幅の上限（画面の幅に対する割合）
+    rowY: 0.47, // ボールの並びの中心の高さ（画面の高さに対する割合）
+    hoverScale: 1.14, // マウスを乗せたときの大きさ
+    floatPx: 9, // マウスを乗せたときに、ふわふわ上下に動く幅（px）
+    floatPeriodMs: 1600, // ふわふわの1往復の時間（ミリ秒）
+    easeMs: 90, // 大きさと高さが目標に近づく速さ（ミリ秒。小さいほど速い）
+    ring: 0xfff3a6, // 選んだボールのまわりの明るい輪
+    ringWidth: 7, // 輪の太さ（px）
+    ringGap: 8, // ボールと輪のすき間（px）
+    ringGlow: 0xffe98a, // 輪の外側のにじみ
+    ringGlowAlpha: 0.35,
+    ringGlowWidth: 18,
+    nameSize: 30, // 名前の文字の大きさ（px）
+    nameGap: 26, // ボールと名前のすき間（px）
+    nameColor: 0x9fb0e6, // 選んでいないボールの名前の色
+    nameSelected: 0xffffff, // 選んだボールの名前の色
+    nameOutline: 0x22285e,
+    nameOutlineWidth: 7,
+    margin: 18, // 画面の上と下のすき間（px）
+  },
+
   // 速さの見本の盤面
   sample: {
     tick: 0x56679e, // 目盛りの色
