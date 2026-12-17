@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { Trail } from './trail.js';
 
 // ボール：選んだボールの画像（js/ballSelect.js で選ぶ）。画像は回転させない。決まった向きへ一定の速さで動き、コースの枠と障害物で跳ね返る
 // 位置と速さは「コースの単位」で持ち、描くときだけ画面の px に直す
@@ -10,7 +11,9 @@ export class Ball {
     // 画像の中心をボールの中心にする。表示の直径は、当たり判定と同じ半径（CONFIG.ball.radius）から決める
     this.body = new PIXI.Sprite();
     this.body.anchor.set(0.5);
-    this.view.addChild(this.body);
+    // 軌跡（js/trail.js）は、ボールの下（後ろ）に描く
+    this.trail = new Trail();
+    this.view.addChild(this.trail.view, this.body);
     this.drawnRadius = null;
 
     this.x = 0; // 位置（コースの単位）
@@ -32,6 +35,11 @@ export class Ball {
     this.drawnRadius = null;
   }
 
+  // 選んだボールの軌跡の画像にする
+  setTrailTexture(texture) {
+    this.trail.setTexture(texture);
+  }
+
   // ホールのスタートに置いて止める
   place(course) {
     const b = course.startBody();
@@ -43,6 +51,7 @@ export class Ball {
     this.simMs = 0;
     this.steps = 0;
     this.glide = null;
+    this.trail.reset();
   }
 
   // 動き始める
@@ -53,6 +62,7 @@ export class Ball {
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
   // ゴールに着いたフレームで true を返す。onHit(o) は障害物に当たったときに呼ぶ
   update(dtMs, course, onHit) {
+    this.trail.update(dtMs);
     if (this.state === 'goal') {
       this.moveGlide(dtMs);
       return false;
@@ -64,11 +74,13 @@ export class Ball {
     while ((this.steps + 1) * stepMs <= this.simMs) {
       this.steps += 1;
       course.step(this, stepMs / 1000, onHit);
+      this.trail.record(this.x, this.y); // 残像を置くために位置を渡す（見た目だけ）
       if (course.isInGoal(this.x, this.y)) {
         // このフレームの中で、ゴールに着いたあとに過ぎた時間（ミリ秒）
         this.overshootMs = this.simMs - this.steps * stepMs;
         this.state = 'goal';
         this.glide = { fromX: this.x, fromY: this.y, toX: course.goal.x, toY: course.goal.y, ms: 0 };
+        this.trail.stop(); // ゴールしたら、新しい残像は置かない（置いたものは消えるまで残す）
         return true;
       }
     }
@@ -96,6 +108,7 @@ export class Ball {
       this.body.height = r * 2;
     }
     const p = course.toScreen(this.x, this.y);
-    this.view.position.set(p.x, p.y);
+    this.body.position.set(p.x, p.y);
+    this.trail.draw((x, y) => course.toScreen(x, y), course.scale);
   }
 }
