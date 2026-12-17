@@ -142,6 +142,19 @@ export const THEME = {
       shadowWidth: 0.94, // 影の横の長さ（時計の幅に対する割合）
       shadowHeight: 0.05, // 影の縦の厚さ（時計の高さに対する割合）
       shadowBlur: 12, // 影のぼかしの強さ
+      shadowFar: 0.3, // 時計が落ちてくる間の影の濃さ（置かれたときの濃さに対する割合。置かれた瞬間にはっきりする）
+      bulbGlowColor: 0xff8a2a, // 左右の小さな電球が灯ったときの光
+      bulbGlowRadius: 26, // 電球の光の半径（本体の画像の px）
+      bulbGlowBlur: 14,
+      bulbGlowAlpha: 0.7,
+      lightOvershoot: 1.7, // 「ポッ」と灯る瞬間に、ふつうより明るくなる倍率
+      dustColors: [0xcbb89a, 0x9c8a70, 0xe6d8bd], // 着地で舞い上がるほこりの色
+      dustSize: [1.5, 4], // ほこりの粒の半径（px）
+      dustLifeMs: [600, 1100], // ほこりが消えるまでの時間（ミリ秒）
+      dustSpeed: [120, 340], // 舞い上がる速さ（px/秒）
+      dustSpread: 70, // 横に散る速さ（px/秒）
+      dustGravity: 240, // ほこりが落ちる重さ（px/秒²）
+      dustAlpha: 0.8,
       plaqueFont: 'Georgia, "Times New Roman", serif', // 札の文字（セリフ体）
       plaqueSize: 34, // 札の文字の大きさ（画像の px）
       plaqueWeight: 'bold',

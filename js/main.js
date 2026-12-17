@@ -269,6 +269,11 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.code === 'Space') e.preventDefault();
     return;
   }
+  // 点数の画面に切り替わる演出（背景が降ってきて、時計が置かれ、明かりが灯る）の間は、どのキーも受け付けない
+  if (phase === 'reveal' && reveal.introPlaying) {
+    if (e.key === 'Enter' || e.code === 'Space') e.preventDefault();
+    return;
+  }
   // 点数の画面：NEXT ボタンが出たら、Enter か Space で次へ
   if (phase === 'after' && (e.key === 'Enter' || e.code === 'Space')) {
     e.preventDefault();
