@@ -106,6 +106,7 @@ export function drawVerticalGradient(g, w, h, top, bottom, steps = 48) {
 // 大きさと沈み方は update(dtMs) で、ticker の経過時間に合わせて目標に近づける
 export class BlockButton extends PIXI.Container {
   // kind：theme.js の button.start か button.back。onClick：押して離したときに呼ぶ
+  // kind に colors（face、light、dark）、outline、outlineWidth、depth、textColor、textOutline があれば、その色で描く（なければ共通の値）
   constructor(label, kind, onClick) {
     super();
     const t = THEME.button;
@@ -115,8 +116,9 @@ export class BlockButton extends PIXI.Container {
     this.top = new PIXI.Container(); // 面と文字（押すと沈む）
     this.faceG = new PIXI.Graphics();
     this.text = makeText(label, kind.textSize, {
+      color: kind.textColor ?? 0xffffff,
       weight: THEME.font.heavy,
-      stroke: { color: t.textOutline, width: t.textOutlineWidth },
+      stroke: { color: kind.textOutline ?? t.textOutline, width: t.textOutlineWidth },
       anchorX: 0.5,
       anchorY: 0.5,
     });
@@ -145,14 +147,16 @@ export class BlockButton extends PIXI.Container {
   draw() {
     const t = THEME.button;
     const { width: w, height: h } = this.kind;
-    const colors = THEME.blocks[this.kind.color];
+    const k = this.kind;
+    const colors = k.colors ?? THEME.blocks[k.color];
     const r = t.radius;
-    this.depthG.clear().roundRect(0, t.depthPx, w, h, r).fill(t.depth);
+    const ow = k.outlineWidth ?? t.outlineWidth;
+    this.depthG.clear().roundRect(0, t.depthPx, w, h, r).fill(k.depth ?? t.depth);
     const g = this.faceG.clear();
     g.roundRect(0, 0, w, h, r).fill(colors.dark);
     g.roundRect(0, 0, w, h * (1 - t.shade), r).fill(colors.face);
-    g.roundRect(t.outlineWidth, t.outlineWidth, w - t.outlineWidth * 2, h * t.gloss, r * 0.7).fill(colors.light);
-    g.roundRect(0, 0, w, h, r).stroke({ width: t.outlineWidth, color: t.outline, alignment: 1 });
+    g.roundRect(ow, ow, w - ow * 2, h * t.gloss, r * 0.7).fill(colors.light);
+    g.roundRect(0, 0, w, h, r).stroke({ width: ow, color: k.outline ?? t.outline, alignment: 1 });
     this.text.position.set(w / 2, h / 2);
     // 拡大は真ん中を中心にする
     this.pivot.set(w / 2, (h + t.depthPx) / 2);

@@ -189,9 +189,47 @@ export const THEME = {
     buttonY: 0.78, // ボタンの中心の高さ（画面の高さに対する割合）
   },
 
+  // スタート画面（js/startScreen.js）：壁が割れて、画像のロゴと真ちゅうと濃い緑の START ボタンが出る
+  startScreen: {
+    background: { top: 0x1c3029, bottom: 0x0d1714 }, // 壁が開いたあとの背景（暗い緑の、ごく弱い縦のグラデーション）
+    logoHeight: 0.6, // ロゴの高さ（画面の高さに対する割合）
+    logoMaxWidth: 0.8, // ロゴの幅の上限（画面の幅に対する割合）
+    logoY: 0.4, // ロゴの中心の高さ（画面の高さに対する割合）
+    buttonY: 0.84, // ボタンの中心の高さ（画面の高さに対する割合）
+    crackColor: 0x15130f, // ひびの線の色
+    crackWidth: 5,
+    crackLight: 0xc9c3b2, // ひびの下側の明るいふち
+    edgeColor: 0x1b1914, // 割れた壁のふち
+    edgeWidth: 4,
+    crackStep: { min: 34, max: 80 }, // ギザギザの1段の横の長さ（px）
+    crackAmp: 22, // ギザギザの上下の幅（px）
+    chipColors: [0x8a8f86, 0x6e746b, 0xa3a69c, 0x5b6157, 0x7c7466], // 石のかけらの色
+    chipSize: { min: 4, max: 11 }, // 石のかけらの大きさ（px）
+    dustColor: 0xd9d2bf, // 砂ぼこりの色
+    dustSize: { min: 2, max: 6 },
+    crackChips: 34, // ひびが入るときのかけらの数（砂ぼこりも同じ数）
+    stepChips: 18, // 1回開くたびのかけらの数（上下それぞれ。砂ぼこりも同じ数）
+    gravity: 1400, // かけらが落ちる強さ（px/秒²）
+    ringColor: 0xf5dc9a, // ロゴのまわりの衝撃の輪
+    ringWidth: 10,
+    ringFrom: 0.45, // 輪の大きさ（ロゴの高さに対する半径の割合）：はじめ
+    ringTo: 0.85, // 輪の大きさ：消えるとき
+    glowColor: 0xf3d48a, // ボタンのまわりの柔らかい光
+    glowBlur: 18,
+    glowAlpha: 0.75,
+  },
+
   // ブロックと同じ質感のボタン（START、TITLE）
   button: {
     start: { width: 260, height: 74, textSize: 40, color: 'green' },
+    // スタート画面の START：ロゴに合わせて、濃い緑の面に古い真ちゅうの太い縁取り、金色の文字
+    brass: {
+      width: 280, height: 80, textSize: 42,
+      colors: { face: 0x1f4a3e, light: 0x3f7d66, dark: 0x12302a },
+      outline: 0xc29a48, outlineWidth: 8,
+      depth: 0x5c4520,
+      textColor: 0xf3d48a, textOutline: 0x2b1f0b,
+    },
     back: { width: 200, height: 54, textSize: 28, color: 'blue' },
     next: { width: 260, height: 74, textSize: 40, color: 'green' }, // 遊び方の画面の NEXT（START と同じ）
     radius: 22, // 角の丸さ（px）
