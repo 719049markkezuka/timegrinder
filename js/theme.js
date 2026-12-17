@@ -288,7 +288,7 @@ export const THEME = {
   // 盤面どうしのすき間（px）
   layout: { gap: 12, bottom: 12 },
 
-  // 文字（js/gloss.js の bitmapText、labelText、setType）
+  // 文字（js/gloss.js の typeText、setType）
   // 4つの大きさは、画面の高さが baseHeight（1080px）のときの値。実際の画面の高さに合わせて比率で縮める
   // 文字が長くて幅に収まらないときは、max から min までの間で小さくする
   type: {
@@ -296,29 +296,23 @@ export const THEME = {
     display: { min: 64, max: 90 }, // 特大：9ホールのまとめの平均点
     heading: { min: 44, max: 56 }, // 大見出し：HOW TO PLAY、CHOOSE YOUR BALL、切り替えの HOLE 3 と RESULT、スコアカードの見出し
     subheading: { min: 32, max: 40 }, // 中見出し：上のホール番号と平均点、入力の数字、ボールの名前、予想・実際・差の数字、札の文字、表の数字、ボタンの文字
-    label: { min: 22, max: 26 }, // 最小ラベル：Guess などのラベル、キー操作の案内、遊び方の説明文、目盛りの数字
-    // 見出し、数字などの大きな文字：ビットマップフォント（config.js の fonts.bitmap）。大文字にして出す
+    label: { min: 22, max: 26 }, // 最小ラベル：GUESS などのラベル、キー操作の案内、遊び方の説明文、目盛りの数字
+    // 大きさの段階ごとのフォントの使い分け：'bitmap'（歯車のビットマップフォント）か 'web'（Cormorant Garamond）
+    // 歯車のビットマップフォントは、メインの大きい文字（特大と大見出し）だけに使う
+    fontFor: { display: 'bitmap', heading: 'bitmap', subheading: 'web', label: 'web' },
+    // 歯車のビットマップフォント（config.js の fonts.bitmap）。大文字にして出す
     bitmapFont: 'TimeGuesser',
     bitmapGlyphTop: 0.03, // 1行の高さに対する、文字の上の端の位置（縦の真ん中をそろえるため）
     bitmapGlyphBottom: 0.78, // 文字の下の端の位置
-    // 小さな文字：Web フォント（index.html で読み込む）。真ちゅうの色に濃い茶色の縁取り。普通の文の書き方で出す
+    // それ以外の文字：Web フォント（index.html で読み込む Cormorant Garamond の Bold）
+    // 真ちゅうの色（上が明るい金、下が少し暗い金の縦のグラデーション）に、濃い茶色の縁取り
+    // 見出しやラベルは大文字、説明文は普通の文の書き方（文の頭だけ大文字）で書く
     labelFont: '"Cormorant Garamond", Georgia, serif',
     labelWeight: '700',
-    labelColor: 0xc9a45c,
-    labelOutline: 0x3a2410,
+    labelTop: 0xe8c877, // グラデーションの上の色（明るい金）
+    labelBottom: 0xa67c2e, // グラデーションの下の色（少し暗い金）
+    labelOutline: 0x2a1a0a, // 縁取りの濃い茶色
     labelOutlineWidth: 4,
-    labelShadow: { color: 0x000000, alpha: 0.85, blur: 3, distance: 2, angle: Math.PI / 3 }, // Web フォントの文字の黒い影（dropShadow）
-  },
-
-  // 文字のまとまりの後ろに敷く、角の丸い半透明の黒い板（js/gloss.js の TextPlate）
-  // 大きさは、後ろに敷く文字の高さに対する割合で決める
-  plate: {
-    color: 0x000000,
-    alpha: 0.55, // 不透明度
-    padX: 0.45, // 文字より左右に広げる幅
-    padY: 0.18, // 文字より上下に広げる幅
-    radius: 0.35, // 角の丸さ
-    blur: 6, // ふちのぼかし（BlurFilter の強さ）
   },
 
   // スコアカードの盤面

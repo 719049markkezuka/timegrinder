@@ -14,83 +14,44 @@ export function typeRange(kind, screenH) {
   return { min: t[kind].min * r, max: t[kind].max * r };
 }
 
+// kind の段階の文字を作る。フォントは theme.js の type.fontFor で決める
+export function typeText(kind, value, options = {}) {
+  return THEME.type.fontFor[kind] === 'bitmap' ? bitmapText(value, options) : labelText(value, options);
+}
+
 // ビットマップフォントの文字。anchorY は、文字の上の端（0）から下の端（1）までの位置でそろえる
-export function bitmapText(value, { anchorX = 0, anchorY = 0 } = {}) {
+function bitmapText(value, { anchorX = 0, anchorY = 0 } = {}) {
   const t = THEME.type;
   const text = new PIXI.BitmapText({ text: String(value).toUpperCase(), style: { fontFamily: t.bitmapFont, fontSize: t.subheading.max } });
   text.anchor.set(anchorX, t.bitmapGlyphTop + anchorY * (t.bitmapGlyphBottom - t.bitmapGlyphTop));
   return text;
 }
 
-// Web フォントの小さな文字：真ちゅうの色に、濃い茶色の縁取り
-export function labelText(value, { anchorX = 0, anchorY = 0, color = THEME.type.labelColor } = {}) {
+// Web フォントの文字：真ちゅうの色の縦のグラデーションに、濃い茶色の縁取り
+let labelGradient = null;
+function labelText(value, { anchorX = 0, anchorY = 0 } = {}) {
   const t = THEME.type;
+  // グラデーションは文字ごとの高さに合わせる（local）。1つ作って使い回す
+  labelGradient ??= new PIXI.FillGradient({
+    type: 'linear',
+    start: { x: 0, y: 0 },
+    end: { x: 0, y: 1 },
+    colorStops: [{ offset: 0, color: t.labelTop }, { offset: 1, color: t.labelBottom }],
+    textureSpace: 'local',
+  });
   const text = new PIXI.Text({
     text: value,
     style: {
       fontFamily: t.labelFont,
       fontSize: t.label.max,
       fontWeight: t.labelWeight,
-      fill: color,
+      fill: labelGradient,
       stroke: { color: t.labelOutline, width: t.labelOutlineWidth, join: 'round' },
-      dropShadow: { ...t.labelShadow },
       padding: 6,
     },
   });
   text.anchor.set(anchorX, anchorY);
   return text;
-}
-
-// 文字のまとまりの後ろに敷く、角の丸い半透明の黒い板（ふちをぼかす）
-// targets：後ろに敷く文字（同じ Container か、その中の Container にあるもの）。板はその Container のいちばん奥に入れる
-// 文字を変えたり動かしたりしたら fit() を呼ぶ。見えている文字の範囲に合わせて、位置と大きさを決め直す
-export class TextPlate extends PIXI.Container {
-  constructor(targets) {
-    super();
-    const t = THEME.plate;
-    this.targets = targets;
-    this.g = new PIXI.Graphics();
-    const blur = new PIXI.BlurFilter({ strength: t.blur });
-    blur.padding = t.blur * 4;
-    this.g.filters = [blur];
-    this.g.alpha = t.alpha;
-    this.addChild(this.g);
-    this.eventMode = 'none';
-    this.key = '';
-  }
-
-  fit() {
-    const parent = this.parent;
-    if (!parent) return;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const target of this.targets) {
-      if (!target.visible || target.text === '') continue;
-      const b = target.getBounds();
-      if (b.width <= 0 || b.height <= 0) continue;
-      for (const [x, y] of [[b.minX, b.minY], [b.maxX, b.maxY]]) {
-        const p = parent.toLocal(new PIXI.Point(x, y));
-        minX = Math.min(minX, p.x);
-        minY = Math.min(minY, p.y);
-        maxX = Math.max(maxX, p.x);
-        maxY = Math.max(maxY, p.y);
-      }
-    }
-    this.visible = minX < maxX;
-    if (!this.visible) return;
-    const t = THEME.plate;
-    const h = maxY - minY;
-    const px = h * t.padX;
-    const py = h * t.padY;
-    const key = [minX, minY, maxX, maxY].map((v) => Math.round(v)).join(',');
-    if (key === this.key) return; // 変わっていなければ描き直さない
-    this.key = key;
-    this.g.clear()
-      .roundRect(minX - px, minY - py, maxX - minX + px * 2, h + py * 2, h * t.radius)
-      .fill(t.color);
-  }
 }
 
 // 文字を変えて（value が null のときはそのまま）、kind の段階の大きさにする
@@ -194,7 +155,7 @@ export class BlockButton extends PIXI.Container {
     this.depthG = new PIXI.Graphics(); // 下の厚みの影（動かない）
     this.top = new PIXI.Container(); // 面と文字（押すと沈む）
     this.faceG = new PIXI.Graphics();
-    this.text = bitmapText(label, { anchorX: 0.5, anchorY: 0.5 });
+    this.text = typeText('subheading', label, { anchorX: 0.5, anchorY: 0.5 });
     setType(this.text, null, 'subheading', screenH, kind.width - 24);
     this.top.addChild(this.faceG, this.text);
     this.addChild(this.depthG, this.top);

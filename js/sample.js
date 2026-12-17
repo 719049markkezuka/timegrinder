@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { drawBoard, labelText, setType, typeRange, TextPlate } from './gloss.js';
+import { drawBoard, typeText, setType, typeRange } from './gloss.js';
 import { Trail } from './trail.js';
 
 // 速さの見本：盤面の下の小さめの盤面
@@ -13,10 +13,9 @@ export class Sample {
     this.frame = new PIXI.Graphics();
     this.ball = new PIXI.Sprite(); // 選んだボールの画像（コースのボールと同じ直径）
     this.ball.anchor.set(0.5);
-    this.caption = labelText('Speed sample: the same speed as the ball on the course');
+    this.caption = typeText('label', 'Speed sample: the same speed as the ball on the course');
     this.trail = new Trail(); // 軌跡の残像（コースのボールと同じ。ボールの下に描く）
-    this.captionPlate = new TextPlate([this.caption]); // 説明文の後ろの半透明の黒い板
-    this.view.addChild(this.frame, this.trail.view, this.ball, this.captionPlate, this.caption);
+    this.view.addChild(this.frame, this.trail.view, this.ball, this.caption);
     this.lastX = null; // 前のフレームの位置（右端から左端に戻ったことを知るため）
     this.speed = 0; // コースの単位/秒
     this.elapsedMs = 0;
@@ -42,7 +41,6 @@ export class Sample {
     g.stroke({ width: 2, color: THEME.sample.tick });
     setType(this.caption, null, 'label', screenH, rect.w + pad * 2);
     this.caption.position.set(rect.x - pad, rect.y - pad - typeRange('label', screenH).max - 8);
-    this.captionPlate.fit();
     this.draw();
   }
 

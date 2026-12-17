@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { bitmapText, setType, TextPlate } from './gloss.js';
+import { typeText, setType } from './gloss.js';
 
 // ホールが切り替わるときの演出（「HOLE 3」や「RESULT」）
 // 斜めに傾いた平行四辺形の層（奥から濃い青、青、明るい青）を使う
@@ -23,9 +23,8 @@ export class Transition {
       this.view.addChild(g);
     }
     this.label = new PIXI.Container(); // 文字の全体（ここを縮める）
-    this.labelText = bitmapText('', { anchorX: 0.5, anchorY: 0.5 });
-    this.labelPlate = new TextPlate([this.labelText]); // 文字の後ろの半透明の黒い板
-    this.label.addChild(this.labelPlate, this.labelText);
+    this.labelText = typeText('heading', '', { anchorX: 0.5, anchorY: 0.5 });
+    this.label.addChild(this.labelText);
     this.view.addChild(this.label);
     // 演出の間は、下の画面のボタンにクリックが届かないように、画面全体でクリックを受け止める
     this.view.eventMode = 'static';
@@ -62,11 +61,6 @@ export class Transition {
   // 文字：大見出しの大きさにし、画面の幅に収まらないときは大見出しの大きさの範囲で縮める
   sizeLabel() {
     setType(this.labelText, this.text ?? '', 'heading', this.size.h, this.size.w * THEME.transition.maxWidth);
-    // 板は、縮める前の大きさで測る（縮める倍率は Container にかかるので、板も一緒に縮む）
-    const scale = this.label.scale.x;
-    this.label.scale.set(1);
-    this.labelPlate.fit();
-    this.label.scale.set(scale);
   }
 
   // 画面の大きさが変わったとき：層の形を描き直す

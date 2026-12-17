@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { drawBar, bitmapText, labelText, setType, TextPlate } from './gloss.js';
+import { drawBar, typeText, setType } from './gloss.js';
 
 // 答え合わせの2本のバー（盤面の下の帯の中に出す）
 // - 予想のバー（水色）：予想した秒数の分だけ伸びて止まる
@@ -13,16 +13,13 @@ export class Bars {
     this.g = new PIXI.Graphics();
     this.axisLabels = new PIXI.Container();
     const t = THEME.bars;
-    // 左のラベルは Web フォント、右の秒数はビットマップフォント
-    this.predName = labelText('Guess', { anchorY: 0.5 });
-    this.actualName = labelText('Actual', { anchorY: 0.5 });
-    this.predValue = bitmapText('', { anchorX: 1, anchorY: 0.5 });
-    this.actualValue = bitmapText('', { anchorX: 1, anchorY: 0.5 });
+    // 左のラベル（最小ラベル）と、右の秒数（中見出し）
+    this.predName = typeText('label', 'GUESS', { anchorY: 0.5 });
+    this.actualName = typeText('label', 'ACTUAL', { anchorY: 0.5 });
+    this.predValue = typeText('subheading', '', { anchorX: 1, anchorY: 0.5 });
+    this.actualValue = typeText('subheading', '', { anchorX: 1, anchorY: 0.5 });
     this.screenH = THEME.type.baseHeight;
-    // 左のラベルと右の秒数の後ろに敷く、半透明の黒い板
-    this.namePlate = new TextPlate([this.predName, this.actualName]);
-    this.valuePlate = new TextPlate([this.predValue, this.actualValue]);
-    this.view.addChild(this.g, this.axisLabels, this.namePlate, this.valuePlate, this.predName, this.actualName, this.predValue, this.actualValue);
+    this.view.addChild(this.g, this.axisLabels, this.predName, this.actualName, this.predValue, this.actualValue);
     this.rect = null;
     this.reset();
   }
@@ -99,7 +96,7 @@ export class Bars {
     const per = this.pxPerSec;
     const every = [1, 2, 5, 10, 20].find((n) => n * per >= 36) ?? 50;
     for (let s = 0; s <= this.maxSec; s += every) {
-      const t = labelText(`${s}`, { anchorX: 0.5 });
+      const t = typeText('label', `${s}`, { anchorX: 0.5 });
       setType(t, null, 'label', this.screenH);
       t.position.set(this.x0 + s * per, this.axisY + 5);
       this.axisLabels.addChild(t);
@@ -132,7 +129,5 @@ export class Bars {
     // 右の数字（秒）：伸びている間は今の秒数、止まったらその秒数
     setType(this.predValue, predSec.toFixed(2), 'subheading', this.screenH, t.valueWidth - 8);
     setType(this.actualValue, actualSec.toFixed(2), 'subheading', this.screenH, t.valueWidth - 8);
-    this.namePlate.fit();
-    this.valuePlate.fit();
   }
 }

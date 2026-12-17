@@ -1,11 +1,11 @@
 import { CONFIG } from './config.js';
 import { Score } from './score.js';
 import { THEME } from './theme.js';
-import { bitmapText, labelText, setType, typeRange, drawBand, drawBoard, BlockButton, TextPlate } from './gloss.js';
+import { typeText, setType, typeRange, drawBand, drawBoard, BlockButton } from './gloss.js';
 
 // 画面の配置（上の表示 → コースの盤面 → 帯 → 速さの見本の盤面）と、
 // 上の表示（ホール番号と平均点のバッジ）、盤面の下の帯（入力、答え合わせ、予想・実際・差）、スコアカード
-// 大きな文字（ホール番号、数字）はビットマップフォント、小さな文字（ラベル、案内）は Web フォント（js/gloss.js）
+// 文字のフォントは、大きさの段階ごとに theme.js の type.fontFor で決める（js/gloss.js の typeText）
 
 const HINT = 'Type the time with numbers and "."  ·  Backspace to delete  ·  Enter to submit  ·  R to retry';
 const QUESTION = 'How many seconds to the goal?';
@@ -18,11 +18,11 @@ function layoutPairs(row, pairs, screenH, maxW) {
   const gap = THEME.band.gap;
   let x = 0;
   for (const p of pairs) {
-    const label = labelText(p.label, { anchorY: 0.5 });
+    const label = typeText('label', p.label, { anchorY: 0.5 });
     setType(label, null, 'label', screenH);
-    const value = bitmapText(p.value, { anchorY: 0.5 });
+    const value = typeText('subheading', p.value, { anchorY: 0.5 });
     setType(value, null, 'subheading', screenH);
-    const unit = labelText('s', { anchorY: 0.5 });
+    const unit = typeText('label', 's', { anchorY: 0.5 });
     setType(unit, null, 'label', screenH);
     label.x = x;
     value.x = label.x + label.width + gap / 2;
@@ -39,36 +39,25 @@ export class Hud {
     this.view = new PIXI.Container();
 
     // 上の表示：左上にホール番号、中央に平均点のバッジ
-    this.holeText = bitmapText('HOLE 1', { anchorY: 0.5 });
+    this.holeText = typeText('subheading', 'HOLE 1', { anchorY: 0.5 });
     this.badge = new PIXI.Graphics();
-    this.badgeLabel = labelText('Average', { anchorX: 0.5, anchorY: 0.5 });
-    this.badgeValue = bitmapText('--', { anchorX: 0.5, anchorY: 0.5 });
+    this.badgeLabel = typeText('label', 'AVERAGE', { anchorX: 0.5, anchorY: 0.5 });
+    this.badgeValue = typeText('subheading', '--', { anchorX: 0.5, anchorY: 0.5 });
     this.view.addChild(this.holeText, this.badge, this.badgeLabel, this.badgeValue);
 
     // 盤面の下の帯
     this.band = new PIXI.Graphics();
-    this.mainText = bitmapText('', { anchorX: 0.5, anchorY: 0.5 }); // 「HOLE 3」
+    this.mainText = typeText('subheading', '', { anchorX: 0.5, anchorY: 0.5 }); // 「HOLE 3」
     // 入力中：「How many seconds to the goal?」と、入力した数字と、点滅するカーソル
     this.inputRow = new PIXI.Container();
-    this.question = labelText(QUESTION, { anchorY: 0.5 });
-    this.inputValue = bitmapText('', { anchorY: 0.5 });
+    this.question = typeText('label', QUESTION, { anchorY: 0.5 });
+    this.inputValue = typeText('subheading', '', { anchorY: 0.5 });
     this.cursor = new PIXI.Graphics();
     this.inputRow.addChild(this.question, this.inputValue, this.cursor);
     this.inputRow.visible = false;
-    this.hintText = labelText(HINT, { anchorX: 0.5, anchorY: 1 });
+    this.hintText = typeText('label', HINT, { anchorX: 0.5, anchorY: 1 });
     this.summary = new PIXI.Container(); // 予想、実際、差
-    // 文字のまとまりの後ろに敷く、半透明の黒い板（文字の大きさに合わせて自動で決める）
-    this.plates = [
-      new TextPlate([this.holeText]),
-      new TextPlate([this.badgeLabel, this.badgeValue]),
-      new TextPlate([this.mainText]),
-      new TextPlate([this.inputRow]),
-      new TextPlate([this.hintText]),
-      new TextPlate([this.summary]),
-    ];
-    this.view.addChild(this.band, ...this.plates.slice(2), this.mainText, this.inputRow, this.hintText, this.summary);
-    this.view.addChildAt(this.plates[0], this.view.getChildIndex(this.holeText));
-    this.view.addChildAt(this.plates[1], this.view.getChildIndex(this.badgeLabel));
+    this.view.addChild(this.band, this.mainText, this.inputRow, this.hintText, this.summary);
     this.inputKey = null;
 
     // スコアカード
@@ -146,27 +135,20 @@ export class Hud {
     if (this.pairs) layoutPairs(this.summary, this.pairs, height, band.w - 40);
 
     if (this.scorecard.visible && this.lastScore) this.showScorecard(this.lastScore);
-    this.fitPlates();
     return this.areas;
   }
 
-  // 文字の後ろの板を、今の文字に合わせ直す
-  fitPlates() {
-    for (const plate of this.plates) plate.fit();
-  }
 
   // ---- 上の表示 ----
 
   setHole(holeNumber) {
     setType(this.holeText, `HOLE ${holeNumber}`, 'subheading', this.screenH);
-    this.fitPlates();
   }
 
   // まだ1ホールも終えていないときは「--」
   setAverage(average) {
     this.average = average;
     setType(this.badgeValue, average === null ? '--' : Score.format(average), 'subheading', this.screenH, THEME.top.badge.width - 16);
-    this.fitPlates();
   }
 
   // ---- 帯 ----
@@ -180,7 +162,6 @@ export class Hud {
     this.hintText.visible = true;
     this.summary.visible = false;
     this.pairs = null;
-    this.fitPlates();
   }
 
   // 入力中：「How many seconds to the goal? 3.25|」。カーソルは実際の時間で点滅する
@@ -197,7 +178,6 @@ export class Hud {
     this.inputRow.visible = true;
     this.hintText.visible = true;
     this.summary.visible = false;
-    this.fitPlates();
   }
 
   // 入力の行：質問（ラベル）、数字（ビットマップフォント）、カーソルを横に並べ、帯の真ん中に置く
@@ -226,24 +206,22 @@ export class Hud {
     this.mainText.visible = false;
     this.inputRow.visible = false;
     this.hintText.visible = false;
-    this.pairs = [{ label: 'Guess', value: Score.format(predicted) }];
+    this.pairs = [{ label: 'GUESS', value: Score.format(predicted) }];
     layoutPairs(this.summary, this.pairs, this.screenH, this.areas.band.w - 40);
     this.summary.visible = true;
-    this.fitPlates();
   }
 
   // 結果：予想、実際、差（点数は js/scoreReveal.js の点数の画面で出す）
   showResult(result) {
     this.mode = 'result';
     this.pairs = [
-      { label: 'Guess', value: Score.format(result.predicted) },
-      { label: 'Actual', value: Score.format(result.actual) },
-      { label: 'Difference', value: Score.formatDiff(result.diff) },
+      { label: 'GUESS', value: Score.format(result.predicted) },
+      { label: 'ACTUAL', value: Score.format(result.actual) },
+      { label: 'DIFFERENCE', value: Score.formatDiff(result.diff) },
     ];
     layoutPairs(this.summary, this.pairs, this.screenH, this.areas.band.w - 40);
     this.summary.visible = true;
     this.hintText.visible = false;
-    this.fitPlates();
   }
 
   // ---- スコアカード ----
@@ -256,7 +234,7 @@ export class Hud {
     const t = THEME.card;
     const { w: sw, h: sh } = this.areas.screen;
     const size = (kind) => typeRange(kind, sh).max;
-    const headers = ['Hole', 'Guess', 'Actual', 'Difference', 'Score'];
+    const headers = ['HOLE', 'GUESS', 'ACTUAL', 'DIFFERENCE', 'SCORE'];
     const widths = [1, 1.5, 1.5, 1.5, 1.7];
     const rows = score.results.length + 1;
     const cardW = t.width;
@@ -277,7 +255,7 @@ export class Hud {
     drawBoard(cg, 0, 0, cardW, cardH);
     card.addChild(cg);
 
-    const title = bitmapText('SCORECARD', { anchorX: 0.5, anchorY: 0 });
+    const title = typeText('heading', 'SCORECARD', { anchorX: 0.5, anchorY: 0 });
     setType(title, null, 'heading', sh, cardW - t.padding * 2);
     title.position.set(cardW / 2, t.padding);
     card.addChild(title);
@@ -287,7 +265,7 @@ export class Hud {
     widths.reduce((acc, w, i) => { colX[i] = t.padding + acc * unitW; return acc + w; }, 0);
     // 見出しの行はラベル（Web フォント）、数字の行はビットマップフォント
     const cell = (value, col, row) => {
-      const c = row === 0 ? labelText(value, { anchorX: 1, anchorY: 0.5 }) : bitmapText(value, { anchorX: 1, anchorY: 0.5 });
+      const c = typeText(row === 0 ? 'label' : 'subheading', value, { anchorX: 1, anchorY: 0.5 });
       setType(c, null, row === 0 ? 'label' : 'subheading', sh, widths[col] * unitW - 12);
       c.position.set(colX[col] + widths[col] * unitW - 8, tableY + row * t.rowHeight + t.rowHeight / 2);
       card.addChild(c);
@@ -309,16 +287,16 @@ export class Hud {
     // 9ホールの平均点：ラベルと、特大の数字
     const avg = score.average;
     const avgRow = new PIXI.Container();
-    const avgLabel = labelText('Average of 9 holes', { anchorY: 0.5 });
+    const avgLabel = typeText('label', 'AVERAGE OF 9 HOLES', { anchorY: 0.5 });
     setType(avgLabel, null, 'label', sh);
-    const avgValue = bitmapText(avg === null ? '--' : Score.format(avg), { anchorY: 0.5 });
+    const avgValue = typeText('display', avg === null ? '--' : Score.format(avg), { anchorY: 0.5 });
     setType(avgValue, null, 'display', sh, cardW - t.padding * 2 - avgLabel.width - 20);
     avgValue.x = avgLabel.width + 20;
     avgRow.addChild(avgLabel, avgValue);
     avgRow.position.set(cardW / 2 - (avgValue.x + avgValue.width) / 2, avgY + size('display') / 2);
     card.addChild(avgRow);
 
-    const foot = labelText('Times are in seconds (guess, actual, difference)  ·  Press R to start again from hole 1', { anchorX: 0.5, anchorY: 1 });
+    const foot = typeText('label', 'Times are in seconds (guess, actual, difference)  ·  Press R to start again from hole 1', { anchorX: 0.5, anchorY: 1 });
     setType(foot, null, 'label', sh, cardW - t.padding * 2);
     foot.position.set(cardW / 2, cardH - t.padding / 2);
     card.addChild(foot);
