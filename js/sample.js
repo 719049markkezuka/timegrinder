@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { drawBoard, drawBall, makeText } from './gloss.js';
+import { drawBoard, makeText } from './gloss.js';
 
 // 速さの見本：盤面の下の小さめの盤面
 // ボールが左から右へ、そのホールと同じ速さで動き、右端に着いたら左端からくり返す
@@ -10,7 +10,8 @@ export class Sample {
   constructor() {
     this.view = new PIXI.Container();
     this.frame = new PIXI.Graphics();
-    this.ball = new PIXI.Graphics();
+    this.ball = new PIXI.Sprite(); // 選んだボールの画像（コースのボールと同じ直径）
+    this.ball.anchor.set(0.5);
     this.caption = makeText('速さの見本：コースのボールと同じ速さ', THEME.size.label, { color: THEME.sample.captionColor });
     this.view.addChild(this.frame, this.ball, this.caption);
     this.speed = 0; // コースの単位/秒
@@ -39,6 +40,13 @@ export class Sample {
     this.draw();
   }
 
+  // 選んだボールの画像にする
+  setTexture(texture) {
+    this.ball.texture = texture;
+    this.drawnRadius = null;
+    this.draw();
+  }
+
   // ホールが変わったとき：そのホールの速さで、左端から動かし直す
   setSpeed(speed) {
     this.speed = speed;
@@ -56,7 +64,8 @@ export class Sample {
     const r = CONFIG.ball.radius * this.scale;
     if (r !== this.drawnRadius) {
       this.drawnRadius = r;
-      drawBall(this.ball.clear(), r);
+      this.ball.width = r * 2;
+      this.ball.height = r * 2;
     }
     // 左端から右端まで（コースの単位）を、経過時間 × 速さだけ進む。右端に着いたら左端から
     const travel = CONFIG.course.width - CONFIG.ball.radius * 2;

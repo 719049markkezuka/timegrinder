@@ -1,14 +1,15 @@
 import { CONFIG } from './config.js';
-import { drawBall } from './gloss.js';
 
-// ボール：つやのある白い丸。決まった向きへ一定の速さで動き、コースの枠と障害物で跳ね返る
+// ボール：選んだボールの画像（js/ballSelect.js で選ぶ）。画像は回転させない。決まった向きへ一定の速さで動き、コースの枠と障害物で跳ね返る
 // 位置と速さは「コースの単位」で持ち、描くときだけ画面の px に直す
 // 動きは ticker の経過時間（deltaMS）をためて、CONFIG.motion.stepMs ごとに細かく分けて進める
 // （ゴールまでの時間を前もって求めるときと同じ計算なので、同じ道すじをたどる）
 export class Ball {
   constructor() {
     this.view = new PIXI.Container();
-    this.body = new PIXI.Graphics();
+    // 画像の中心をボールの中心にする。表示の直径は、当たり判定と同じ半径（CONFIG.ball.radius）から決める
+    this.body = new PIXI.Sprite();
+    this.body.anchor.set(0.5);
     this.view.addChild(this.body);
     this.drawnRadius = null;
 
@@ -23,6 +24,12 @@ export class Ball {
     this.steps = 0; // 進めた回数
     this.glide = null; // ゴールのゲートの中心へ吸い込まれる動き
     this.overshootMs = 0;
+  }
+
+  // 選んだボールの画像にする（見た目だけ。動きと当たり判定は変わらない）
+  setTexture(texture) {
+    this.body.texture = texture;
+    this.drawnRadius = null;
   }
 
   // ホールのスタートに置いて止める
@@ -85,7 +92,8 @@ export class Ball {
     const r = CONFIG.ball.radius * course.scale;
     if (r !== this.drawnRadius) {
       this.drawnRadius = r;
-      drawBall(this.body.clear(), r);
+      this.body.width = r * 2;
+      this.body.height = r * 2;
     }
     const p = course.toScreen(this.x, this.y);
     this.view.position.set(p.x, p.y);

@@ -16,7 +16,20 @@ export const CONFIG = {
 
   // ボール
   ball: {
-    radius: 20, // 半径（コースの単位）
+    radius: 20, // 半径（コースの単位）。画像はこの直径で表示する（当たり判定もこの半径）
+  },
+
+  // ボールの種類（js/ballSelect.js で選ぶ）。画像は背景が透明な正方形の PNG。パスは相対パスで書く
+  // 並びは選択の画面の左から右の順。最初に選ばれているのは defaultId
+  balls: {
+    defaultId: 'dragon',
+    list: [
+      { id: 'dragon', name: 'DRAGON', path: 'assets/images/balls/dragon.png' },
+      { id: 'turtle', name: 'TURTLE', path: 'assets/images/balls/turtle.png' },
+      { id: 'rooster', name: 'ROOSTER', path: 'assets/images/balls/rooster.png' },
+      { id: 'rabbit', name: 'RABBIT', path: 'assets/images/balls/rabbit.png' },
+      { id: 'bird', name: 'BIRD', path: 'assets/images/balls/bird.png' },
+    ],
   },
 
   // ボールの動きの計算

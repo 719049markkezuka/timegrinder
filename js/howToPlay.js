@@ -132,6 +132,12 @@ export class HowToPlay {
     return demo;
   }
 
+  // 見本のボールを、選んだボールの画像にする
+  setBallTexture(texture) {
+    this.ball.setTexture(texture);
+    this.sample.setTexture(texture);
+  }
+
   // 遊び方の画面を出す。見本は 1 の場面から始める
   show() {
     this.view.visible = true;
