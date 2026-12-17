@@ -136,8 +136,12 @@ export const THEME = {
       reflectAlpha: 0.28,
       flickerMin: 0.45, // 回っている間のちらつき：光の強さの下限（上限は 1）
       flickerStepMs: 45, // ちらつきの強さを変える間隔（ミリ秒）
-      maxWidth: 0.82, // 本体の画像の幅の上限（画面の幅に対する割合。画像より大きくはしない）
-      maxHeight: 0.62, // 本体の画像の高さの上限（画面の高さに対する割合。下に NEXT ボタンを出すため）
+      maxWidth: 0.96, // 時計の幅の上限（画面の幅に対する割合。縦長の画面で時計がはみ出さないように）
+      shadowColor: 0x000000, // 時計の足の下の、テーブルに落ちる影
+      shadowAlpha: 0.55,
+      shadowWidth: 0.94, // 影の横の長さ（時計の幅に対する割合）
+      shadowHeight: 0.05, // 影の縦の厚さ（時計の高さに対する割合）
+      shadowBlur: 12, // 影のぼかしの強さ
       plaqueFont: 'Georgia, "Times New Roman", serif', // 札の文字（セリフ体）
       plaqueSize: 34, // 札の文字の大きさ（画像の px）
       plaqueWeight: 'bold',
@@ -147,8 +151,8 @@ export const THEME = {
       plaqueLightAlpha: 0.55,
       plaqueLightOffset: 1.5, // 明るいふちのずれ（画像の px）
     },
-    backdrop: 0x141b3a, // 後ろを暗くする色
-    backdropAlpha: 0.55,
+    backdrop: 0x000000, // 背景の画像の上に重ねて、ほんの少し暗くする色
+    backdropAlpha: 0.2,
     caption: 0xc9d3f5, // 上の「HOLE 3 の点数」の色
     captionSize: 26,
     spinDigitsPerSec: 22, // 回っている速さ（1秒に何個の数字が通り過ぎるか）
@@ -162,6 +166,7 @@ export const THEME = {
     nextGap: 36, // 点数と NEXT ボタンのすき間（px）
     nextAppearMs: 380, // NEXT ボタンが下からふわっと現れるまでの時間（ミリ秒）
     nextRisePx: 40, // 現れるときに、下から浮かび上がる距離（px）
+    nextMargin: 10, // NEXT ボタンと画面の下の端のすき間の最小（px）
   },
 
   // ホールが切り替わるときの演出（js/transition.js）：斜めの青い層と、ロゴと同じ文字

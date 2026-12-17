@@ -93,6 +93,9 @@ export const CONFIG = {
     pointRadius: 6, // 小数点の光の芯の半径
     plaque: [531, 331], // 札の文字の中心
     plaqueWidth: 400, // 札の文字が入る幅
+    background: 'assets/images/score/score-bg.jpg', // 点数の画面の背景（1344×756。下の部分は木のテーブル）
+    clockWidth: 0.62, // 時計の幅（背景の幅に対する割合）
+    clockBottom: 0.93, // 時計の画像の下の端（木の台の足）の位置（背景の上から、背景の高さに対する割合）
   },
 
   // ボールの軌跡（js/trail.js）：ボールが spacing 進むごとに、その場所に軌跡の画像を1枚置き、その場で消していく（残像）

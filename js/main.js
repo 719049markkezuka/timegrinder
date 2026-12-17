@@ -36,7 +36,7 @@ app.ticker.minFPS = 0;
 // 小さく縮めて出すので、ミップマップを作ってなめらかにする
 // 5枚の小さな画像なので、Worker を使わずにふつうに読み込む（Worker での読み込みが終わらない環境があったため）
 PIXI.Assets.setPreferences({ preferWorkers: false });
-const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall, CONFIG.nixie.image];
+const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall, CONFIG.nixie.image, CONFIG.nixie.background];
 await PIXI.Assets.load(imagePaths.map((p) => ({ alias: p, src: p, data: { autoGenerateMipmaps: true } })));
 
 // 太く丸みのある Web フォント（index.html で読み込む M PLUS Rounded 1c）が使えるようになるまで待ってから、PixiJS で文字を描く

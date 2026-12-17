@@ -3,7 +3,8 @@ import { THEME } from './theme.js';
 import { makeText, BlockButton } from './gloss.js';
 
 // 1ホールの点数の演出：ネオンランプ時計（ニキシー管）
-// 本体の画像（config.js の nixie.image）を画面の中央に置き、5本の管に「092.45」の5桁を1桁ずつ光らせる
+// 背景の画像（config.js の nixie.background）で画面全体を覆い、その下の木のテーブルの上に時計を置く
+// 本体の画像（config.js の nixie.image）の5本の管に「092.45」の5桁を1桁ずつ光らせる
 // 最初はすべての桁がくるくる変わり（ちらつく）、下の桁から順に1桁ずつ止まる（小数第2位 → … → 百の位）
 // すべての桁が止まったら、真ちゅうの札に「SCORE: 092.45 / 100.00 PTS」を刻む
 // 表示する数字は、score.js で計算した点数を Score.format した文字そのもの（百の位までゼロで埋める）
@@ -103,7 +104,18 @@ export class ScoreReveal {
     const n = t.nixie;
     this.view = new PIXI.Container();
     this.view.visible = false;
+    // 背景：画面全体を覆うように縦横比を保って拡大し、はみ出した部分は切る（振動させない）
+    this.background = new PIXI.Sprite(PIXI.Assets.get(c.background));
+    this.bgMask = new PIXI.Graphics();
+    this.background.mask = this.bgMask;
+    // 背景の上に重ねて、ほんの少し暗くする
     this.backdrop = new PIXI.Graphics();
+    // 時計の足の下の、テーブルに落ちる影（テーブルと一緒に止まったまま）
+    this.shadow = new PIXI.Graphics().ellipse(0, 0, 100, 100).fill(n.shadowColor);
+    const shadowBlur = new PIXI.BlurFilter({ strength: n.shadowBlur });
+    shadowBlur.padding = n.shadowBlur * 4;
+    this.shadow.filters = [shadowBlur];
+    this.shadow.alpha = n.shadowAlpha;
     this.caption = makeText('', t.captionSize, { color: t.caption, weight: THEME.font.heavy, anchorX: 0.5, anchorY: 1 });
 
     // 本体の画像と数字をまとめた Container（振動はここにかける。数字が管からずれない）
@@ -155,7 +167,7 @@ export class ScoreReveal {
     this.plaque.position.set(c.plaque[0], c.plaque[1]);
     this.body.addChild(this.plaque);
 
-    this.view.addChild(this.backdrop, this.caption, this.body);
+    this.view.addChild(this.background, this.bgMask, this.backdrop, this.shadow, this.caption, this.body);
     // すべての桁が止まって振動が止まったら、点数の下に出す NEXT ボタン（START と同じ見た目と動き）
     this.nextButton = null;
     if (onNext) {
@@ -231,13 +243,16 @@ export class ScoreReveal {
   }
 
   // NEXT ボタン：下からふわっと浮かび上がり、透明から見えるようになる
+  // 時計の下のテーブルの上に置く。画面の下からはみ出すときは、画面の下の端に収まる高さまで上げる
   placeNext() {
     if (!this.nextButton || this.nextMs === null) return;
     const t = THEME.reveal;
     const p = Math.min(1, this.nextMs / t.nextAppearMs);
     const e = 1 - Math.pow(1 - p, 3);
     const b = THEME.button.next;
-    const y = this.baseY + this.base.texture.height * this.body.scale.y + t.nextGap + (b.height + THEME.button.depthPx) / 2;
+    const half = (b.height + THEME.button.depthPx) / 2;
+    const below = this.baseY + this.base.texture.height * this.body.scale.y + t.nextGap + half;
+    const y = Math.min(below, this.size.h - t.nextMargin - half);
     this.nextButton.position.set(this.size.w / 2, y + t.nextRisePx * (1 - e));
     this.nextButton.alpha = e;
   }
@@ -246,19 +261,36 @@ export class ScoreReveal {
   layout(width, height) {
     this.size = { w: width, h: height };
     this.backdrop.clear().rect(0, 0, width, height).fill({ color: THEME.reveal.backdrop, alpha: THEME.reveal.backdropAlpha });
+    this.bgMask.clear().rect(0, 0, width, height).fill(0xffffff);
     this.layoutBody();
   }
 
-  // 本体の画像を画面の幅に合わせて縮め、中央に置く（管の位置も、同じ Container の中なので一緒に縮む）
+  // 背景で画面を覆い、時計を背景のテーブルの上に置く（管の位置も、同じ Container の中なので一緒に拡大・縮小する）
   layoutBody() {
     const { w, h } = this.size;
+    const c = CONFIG.nixie;
     const n = THEME.reveal.nixie;
+    // 背景：縦横比を保ち、すき間ができない大きさ（はみ出した部分はマスクで切る）
+    const bgTex = this.background.texture;
+    const bs = Math.max(w / bgTex.width, h / bgTex.height);
+    const bgW = bgTex.width * bs;
+    const bgH = bgTex.height * bs;
+    const bgY = h / 2 - bgH / 2;
+    this.background.scale.set(bs);
+    this.background.position.set(w / 2 - bgW / 2, bgY);
+    // 時計：幅は背景の幅の約62%、左右の中央は画面の中央、下の端は背景の高さの約93%の位置
     const tex = this.base.texture;
-    const s = Math.min(1, (w * n.maxWidth) / tex.width, (h * n.maxHeight) / tex.height);
+    const s = Math.min((bgW * c.clockWidth) / tex.width, (w * n.maxWidth) / tex.width);
+    const clockW = tex.width * s;
+    const clockH = tex.height * s;
+    const bottom = bgY + bgH * c.clockBottom;
     this.body.scale.set(s);
-    this.baseX = w / 2 - (tex.width * s) / 2;
-    this.baseY = h / 2 - (tex.height * s) / 2;
+    this.baseX = w / 2 - clockW / 2;
+    this.baseY = bottom - clockH;
     this.body.position.set(this.baseX, this.baseY);
+    // 影：足の下に、横に長い薄い楕円（元の楕円は半径 100）
+    this.shadow.position.set(w / 2, bottom - clockH * n.shadowHeight * 0.3);
+    this.shadow.scale.set((clockW * n.shadowWidth) / 2 / 100, (clockH * n.shadowHeight) / 2 / 100);
     this.caption.position.set(w / 2, this.baseY - 6);
     this.placeNext();
   }
