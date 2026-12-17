@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { drawBar, bitmapText, labelText, setType } from './gloss.js';
+import { drawBar, bitmapText, labelText, setType, TextPlate } from './gloss.js';
 
 // 答え合わせの2本のバー（盤面の下の帯の中に出す）
 // - 予想のバー（水色）：予想した秒数の分だけ伸びて止まる
@@ -19,7 +19,10 @@ export class Bars {
     this.predValue = bitmapText('', { anchorX: 1, anchorY: 0.5 });
     this.actualValue = bitmapText('', { anchorX: 1, anchorY: 0.5 });
     this.screenH = THEME.type.baseHeight;
-    this.view.addChild(this.g, this.axisLabels, this.predName, this.actualName, this.predValue, this.actualValue);
+    // 左のラベルと右の秒数の後ろに敷く、半透明の黒い板
+    this.namePlate = new TextPlate([this.predName, this.actualName]);
+    this.valuePlate = new TextPlate([this.predValue, this.actualValue]);
+    this.view.addChild(this.g, this.axisLabels, this.namePlate, this.valuePlate, this.predName, this.actualName, this.predValue, this.actualValue);
     this.rect = null;
     this.reset();
   }
@@ -129,5 +132,7 @@ export class Bars {
     // 右の数字（秒）：伸びている間は今の秒数、止まったらその秒数
     setType(this.predValue, predSec.toFixed(2), 'subheading', this.screenH, t.valueWidth - 8);
     setType(this.actualValue, actualSec.toFixed(2), 'subheading', this.screenH, t.valueWidth - 8);
+    this.namePlate.fit();
+    this.valuePlate.fit();
   }
 }

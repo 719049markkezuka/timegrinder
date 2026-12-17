@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { ImageButton, imageButtonSize, drawVerticalGradient, bitmapText, setType, typeRange } from './gloss.js';
+import { ImageButton, imageButtonSize, drawVerticalGradient, bitmapText, setType, typeRange, TextPlate } from './gloss.js';
 
 // ボール選択の画面：遊び方の画面の NEXT を押したあとに出す
 // 上に「CHOOSE YOUR BALL」の見出し、中央に5つのボールを横に並べ、いちばん下に NEXT ボタン
@@ -23,7 +23,8 @@ class BallChoice extends PIXI.Container {
     this.float.addChild(this.ring, this.image);
     this.label = bitmapText(info.name, { anchorX: 0.5, anchorY: 0 }); // 名前：ビットマップフォントの中見出し
     this.nameSize = THEME.type.subheading.max;
-    this.addChild(this.float, this.label);
+    this.labelPlate = new TextPlate([this.label]); // 名前の後ろの半透明の黒い板
+    this.addChild(this.float, this.labelPlate, this.label);
 
     this.hovered = false;
     this.selected = false;
@@ -50,6 +51,7 @@ class BallChoice extends PIXI.Container {
     setType(this.label, null, 'subheading', screenH, maxW);
     this.nameSize = typeRange('subheading', screenH).max;
     this.label.position.set(0, size / 2 + t.nameGap);
+    this.labelPlate.fit();
     // クリックを受け付ける範囲：ボールと名前を含む四角
     const half = size / 2 + t.ringGap + t.ringWidth;
     this.hitArea = new PIXI.Rectangle(-half, -half, half * 2, half * 2 + t.nameGap + this.nameSize);
@@ -92,7 +94,8 @@ export class BallSelect {
     this.choices = CONFIG.balls.list.map((info, i) => new BallChoice(info, () => this.select(i)));
     this.row.addChild(...this.choices);
     this.button = new ImageButton(CONFIG.buttons.next, onNext);
-    this.view.addChild(this.background, this.heading, this.row, this.button);
+    this.headingPlate = new TextPlate([this.heading]); // 見出しの後ろの半透明の黒い板
+    this.view.addChild(this.background, this.headingPlate, this.heading, this.row, this.button);
     const first = CONFIG.balls.list.findIndex((b) => b.id === CONFIG.balls.defaultId);
     this.select(Math.max(0, first));
   }
@@ -141,6 +144,7 @@ export class BallSelect {
     setType(this.heading, null, 'heading', height, width * 0.9);
     const headingH = typeRange('heading', height).max;
     this.heading.position.set(width / 2, t.margin + headingH / 2);
+    this.headingPlate.fit();
     const nameSize = typeRange('subheading', height).max;
 
     // NEXT ボタン：いちばん下

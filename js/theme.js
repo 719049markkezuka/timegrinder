@@ -157,9 +157,6 @@ export const THEME = {
     },
     backdrop: 0x000000, // 背景の画像の上に重ねて、ほんの少し暗くする色
     backdropAlpha: 0.2,
-    captionShadow: 0x000000, // 上の「HOLE 3 SCORE」の後ろの暗い影（背景の歯車の上でも読めるように）
-    captionShadowAlpha: 1,
-    captionShadowBlur: 4,
     spinDigitsPerSec: 22, // 回っている速さ（1秒に何個の数字が通り過ぎるか）
     stopIntervalMs: 350, // 1桁が止まるまでの間（ミリ秒）
     popScale: 1.3, // 止まる瞬間に、桁が大きくなる倍率
@@ -310,6 +307,18 @@ export const THEME = {
     labelColor: 0xc9a45c,
     labelOutline: 0x3a2410,
     labelOutlineWidth: 4,
+    labelShadow: { color: 0x000000, alpha: 0.85, blur: 3, distance: 2, angle: Math.PI / 3 }, // Web フォントの文字の黒い影（dropShadow）
+  },
+
+  // 文字のまとまりの後ろに敷く、角の丸い半透明の黒い板（js/gloss.js の TextPlate）
+  // 大きさは、後ろに敷く文字の高さに対する割合で決める
+  plate: {
+    color: 0x000000,
+    alpha: 0.55, // 不透明度
+    padX: 0.45, // 文字より左右に広げる幅
+    padY: 0.18, // 文字より上下に広げる幅
+    radius: 0.35, // 角の丸さ
+    blur: 6, // ふちのぼかし（BlurFilter の強さ）
   },
 
   // スコアカードの盤面

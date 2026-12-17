@@ -6,7 +6,7 @@ import { Course } from './course.js';
 import { Hud } from './hud.js';
 import { Sample } from './sample.js';
 import { ScoreReveal } from './scoreReveal.js';
-import { ImageButton, imageButtonSize, drawVerticalGradient, bitmapText, labelText, setType, typeRange } from './gloss.js';
+import { ImageButton, imageButtonSize, drawVerticalGradient, bitmapText, labelText, setType, typeRange, TextPlate } from './gloss.js';
 
 // 遊び方の画面：スタート画面の START を押したあとに出す
 // 上に「HOW TO PLAY」の見出し、中央にゲーム画面を小さくした見本のアニメーション、
@@ -57,7 +57,10 @@ export class HowToPlay {
     this.dotNumbers = [1, 2, 3].map((n) => labelText(String(n), { anchorX: 0.5, anchorY: 0.5 }));
     this.caption = labelText('', { anchorX: 0.5, anchorY: 0.5 }); // 説明文：Web フォントの最小ラベル
     this.button = new ImageButton(CONFIG.buttons.next, onNext);
-    this.view.addChild(this.background, this.heading, this.shadow, this.demo, this.demoMask, this.frame, this.dots, ...this.dotNumbers, this.caption, this.button);
+    // 見出しと説明文の後ろに敷く、半透明の黒い板
+    this.headingPlate = new TextPlate([this.heading]);
+    this.captionPlate = new TextPlate([this.caption]);
+    this.view.addChild(this.background, this.headingPlate, this.heading, this.shadow, this.demo, this.demoMask, this.frame, this.dots, ...this.dotNumbers, this.captionPlate, this.caption, this.button);
     this.size = { w: 0, h: 0 };
   }
 
@@ -139,6 +142,7 @@ export class HowToPlay {
     const dotsY = captionY - captionSize / 2 - t.captionGap - t.dotRadius;
     this.button.position.set(width / 2, buttonY);
     this.caption.position.set(width / 2, captionY);
+    this.headingPlate.fit();
     this.captionMaxW = width * 0.94;
     this.dotsY = dotsY;
     this.drawDots();
@@ -185,6 +189,7 @@ export class HowToPlay {
     }
     // 説明文：幅に収まらないときは、最小ラベルの大きさの範囲で縮める
     setType(this.caption, t.captions[active], 'label', this.screenH ?? THEME.type.baseHeight, this.captionMaxW ?? Infinity);
+    this.captionPlate.fit();
   }
 
   // 場面に入る

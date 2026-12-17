@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { bitmapText, setType, ImageButton, imageButtonSize } from './gloss.js';
+import { bitmapText, setType, ImageButton, imageButtonSize, TextPlate } from './gloss.js';
 
 // 1ホールの点数の演出：ネオンランプ時計（ニキシー管）
 // 背景の画像（config.js の nixie.background）で画面全体を覆い、その下の木のテーブルの上に時計を置く
@@ -139,13 +139,7 @@ export class ScoreReveal {
     this.shadow.filters = [shadowBlur];
     this.shadow.alpha = n.shadowAlpha;
     this.caption = bitmapText('', { anchorX: 0.5, anchorY: 1 }); // 上の「HOLE 3 SCORE」：ビットマップフォントの中見出し
-    // その後ろの暗い影：同じ文字を黒くしてぼかす
-    this.captionShadow = bitmapText('', { anchorX: 0.5, anchorY: 1 });
-    this.captionShadow.tint = t.captionShadow;
-    this.captionShadow.alpha = t.captionShadowAlpha;
-    const captionBlur = new PIXI.BlurFilter({ strength: t.captionShadowBlur });
-    captionBlur.padding = t.captionShadowBlur * 4;
-    this.captionShadow.filters = [captionBlur];
+    this.captionPlate = new TextPlate([this.caption]); // その後ろの半透明の黒い板（背景の歯車の上でも読めるように）
 
     // 本体の画像と数字をまとめた Container（振動はここにかける。数字が管からずれない）
     this.body = new PIXI.Container();
@@ -200,7 +194,7 @@ export class ScoreReveal {
     // 着地で舞い上がるほこり（図形で描く）
     this.dustView = new PIXI.Graphics();
     this.dust = [];
-    this.scene.addChild(this.background, this.backdrop, this.shadow, this.captionShadow, this.caption, this.body, this.dustView);
+    this.scene.addChild(this.background, this.backdrop, this.shadow, this.captionPlate, this.caption, this.body, this.dustView);
     this.view.addChild(this.bgMask, this.scene);
 
     // 左から順に灯る明かり：左右の電球、5本の管、小数点の管を、横の位置の順に並べる
@@ -479,8 +473,7 @@ export class ScoreReveal {
     this.shadow.scale.set((clockW * n.shadowWidth) / 2 / 100, (clockH * n.shadowHeight) / 2 / 100);
     this.caption.position.set(w / 2, this.baseY - 6);
     setType(this.caption, this.captionText ?? '', 'subheading', h, w * 0.9);
-    setType(this.captionShadow, this.captionText ?? '', 'subheading', h, w * 0.9);
-    this.captionShadow.position.copyFrom(this.caption.position);
+    this.captionPlate.fit();
     // 札の文字：札の幅に収まらないときは、中見出しの大きさの範囲で縮める
     this.plaque.scale.set(1 / s);
     setType(this.plaqueText, this.plaqueLabel ?? '', 'subheading', h, c.plaqueWidth * s);

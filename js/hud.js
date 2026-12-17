@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { Score } from './score.js';
 import { THEME } from './theme.js';
-import { bitmapText, labelText, setType, typeRange, drawBand, drawBoard, BlockButton } from './gloss.js';
+import { bitmapText, labelText, setType, typeRange, drawBand, drawBoard, BlockButton, TextPlate } from './gloss.js';
 
 // 画面の配置（上の表示 → コースの盤面 → 帯 → 速さの見本の盤面）と、
 // 上の表示（ホール番号と平均点のバッジ）、盤面の下の帯（入力、答え合わせ、予想・実際・差）、スコアカード
@@ -57,7 +57,18 @@ export class Hud {
     this.inputRow.visible = false;
     this.hintText = labelText(HINT, { anchorX: 0.5, anchorY: 1 });
     this.summary = new PIXI.Container(); // 予想、実際、差
-    this.view.addChild(this.band, this.mainText, this.inputRow, this.hintText, this.summary);
+    // 文字のまとまりの後ろに敷く、半透明の黒い板（文字の大きさに合わせて自動で決める）
+    this.plates = [
+      new TextPlate([this.holeText]),
+      new TextPlate([this.badgeLabel, this.badgeValue]),
+      new TextPlate([this.mainText]),
+      new TextPlate([this.inputRow]),
+      new TextPlate([this.hintText]),
+      new TextPlate([this.summary]),
+    ];
+    this.view.addChild(this.band, ...this.plates.slice(2), this.mainText, this.inputRow, this.hintText, this.summary);
+    this.view.addChildAt(this.plates[0], this.view.getChildIndex(this.holeText));
+    this.view.addChildAt(this.plates[1], this.view.getChildIndex(this.badgeLabel));
     this.inputKey = null;
 
     // スコアカード
@@ -135,19 +146,27 @@ export class Hud {
     if (this.pairs) layoutPairs(this.summary, this.pairs, height, band.w - 40);
 
     if (this.scorecard.visible && this.lastScore) this.showScorecard(this.lastScore);
+    this.fitPlates();
     return this.areas;
+  }
+
+  // 文字の後ろの板を、今の文字に合わせ直す
+  fitPlates() {
+    for (const plate of this.plates) plate.fit();
   }
 
   // ---- 上の表示 ----
 
   setHole(holeNumber) {
     setType(this.holeText, `HOLE ${holeNumber}`, 'subheading', this.screenH);
+    this.fitPlates();
   }
 
   // まだ1ホールも終えていないときは「--」
   setAverage(average) {
     this.average = average;
     setType(this.badgeValue, average === null ? '--' : Score.format(average), 'subheading', this.screenH, THEME.top.badge.width - 16);
+    this.fitPlates();
   }
 
   // ---- 帯 ----
@@ -161,6 +180,7 @@ export class Hud {
     this.hintText.visible = true;
     this.summary.visible = false;
     this.pairs = null;
+    this.fitPlates();
   }
 
   // 入力中：「How many seconds to the goal? 3.25|」。カーソルは実際の時間で点滅する
@@ -177,6 +197,7 @@ export class Hud {
     this.inputRow.visible = true;
     this.hintText.visible = true;
     this.summary.visible = false;
+    this.fitPlates();
   }
 
   // 入力の行：質問（ラベル）、数字（ビットマップフォント）、カーソルを横に並べ、帯の真ん中に置く
@@ -208,6 +229,7 @@ export class Hud {
     this.pairs = [{ label: 'Guess', value: Score.format(predicted) }];
     layoutPairs(this.summary, this.pairs, this.screenH, this.areas.band.w - 40);
     this.summary.visible = true;
+    this.fitPlates();
   }
 
   // 結果：予想、実際、差（点数は js/scoreReveal.js の点数の画面で出す）
@@ -221,6 +243,7 @@ export class Hud {
     layoutPairs(this.summary, this.pairs, this.screenH, this.areas.band.w - 40);
     this.summary.visible = true;
     this.hintText.visible = false;
+    this.fitPlates();
   }
 
   // ---- スコアカード ----
