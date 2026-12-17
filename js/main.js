@@ -31,12 +31,12 @@ document.body.appendChild(app.canvas);
 // フレームの間があいても deltaMS を切りつめない（ボールとバーが実際の時間からおくれないように）
 app.ticker.minFPS = 0;
 
-// ボールの画像と軌跡の画像（config.js の balls）、スタート画面のロゴと壁の画像（config.js の startScreen）を、
+// ボールの画像と軌跡の画像（config.js の balls）、スタート画面のロゴと壁の画像（config.js の startScreen）、点数の画面の本体の画像（config.js の nixie）を、
 // 画面を出す前にすべて読み込む（フォントを待つより先に読み込む）。スタート画面のアニメーションは読み込みが終わってから始まる
 // 小さく縮めて出すので、ミップマップを作ってなめらかにする
 // 5枚の小さな画像なので、Worker を使わずにふつうに読み込む（Worker での読み込みが終わらない環境があったため）
 PIXI.Assets.setPreferences({ preferWorkers: false });
-const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall];
+const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall, CONFIG.nixie.image];
 await PIXI.Assets.load(imagePaths.map((p) => ({ alias: p, src: p, data: { autoGenerateMipmaps: true } })));
 
 // 太く丸みのある Web フォント（index.html で読み込む M PLUS Rounded 1c）が使えるようになるまで待ってから、PixiJS で文字を描く
