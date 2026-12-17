@@ -120,17 +120,33 @@ export const THEME = {
 
   // 点数の演出（js/scoreReveal.js）：スロットマシンのように回って、下の桁から止まる
   reveal: {
-    size: 132, // 数字の大きさ（px）
-    face: 0xffe53b, // 数字の色
-    gloss: 0xfff7c2, // 上側のつや
-    glossPart: 0.38, // つやを重ねる範囲（数字の高さに対する、上からの割合）
-    shade: 0xf5b52a, // 下側の影
-    shadePart: 0.28, // 影を重ねる範囲（下からの割合）
-    outline: 0x22285e, // 太い縁取り
-    outlineWidth: 16,
-    depth: 0x121638, // 少し下にずらした厚みの影
-    depthOffset: 10, // 厚みの影のずれ（px）
-    digitGap: -4, // となりの文字とのすき間（px）。マイナスで縁取りを少し重ねる
+    // ネオンランプ時計の数字の光（js/scoreReveal.js）
+    nixie: {
+      coreColor: 0xffc46b, // 数字の芯（明るい黄色がかったオレンジ）
+      coreWidth: 4.5, // 芯の線の太さ（画像の px）
+      coreAlpha: 1,
+      glowColor: 0xff6a12, // 外側の光のにじみ（オレンジ）
+      glowWidth: 13, // にじみの線の太さ（画像の px。これをぼかす）
+      glowBlur: 9, // にじみのぼかしの強さ
+      glowAlpha: 0.95,
+      reflectColor: 0xff7a26, // 管の内側の、ほんのりした光の反射
+      reflectWidth: 0.42, // 反射の横の半径（数字の高さに対する割合）
+      reflectHeight: 0.62, // 反射の縦の半径
+      reflectBlur: 24,
+      reflectAlpha: 0.28,
+      flickerMin: 0.45, // 回っている間のちらつき：光の強さの下限（上限は 1）
+      flickerStepMs: 45, // ちらつきの強さを変える間隔（ミリ秒）
+      maxWidth: 0.82, // 本体の画像の幅の上限（画面の幅に対する割合。画像より大きくはしない）
+      maxHeight: 0.62, // 本体の画像の高さの上限（画面の高さに対する割合。下に NEXT ボタンを出すため）
+      plaqueFont: 'Georgia, "Times New Roman", serif', // 札の文字（セリフ体）
+      plaqueSize: 34, // 札の文字の大きさ（画像の px）
+      plaqueWeight: 'bold',
+      plaqueSpacing: 1,
+      plaqueColor: 0x3a2410, // 刻まれた文字の濃い茶色
+      plaqueLight: 0xf3dfa4, // 刻んだ溝の下側の明るいふち
+      plaqueLightAlpha: 0.55,
+      plaqueLightOffset: 1.5, // 明るいふちのずれ（画像の px）
+    },
     backdrop: 0x141b3a, // 後ろを暗くする色
     backdropAlpha: 0.55,
     caption: 0xc9d3f5, // 上の「HOLE 3 の点数」の色
