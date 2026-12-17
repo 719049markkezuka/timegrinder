@@ -22,6 +22,13 @@ export const CONFIG = {
   // ボールの種類（js/ballSelect.js で選ぶ）。画像は背景が透明な正方形の PNG。パスは相対パスで書く
   // trail は、そのボールの軌跡の画像（横長、背景が透明な PNG。同じ動物の画像を組み合わせる）
   // 並びは選択の画面の左から右の順。最初に選ばれているのは defaultId
+  // 画像のボタン（START と NEXT）。文字も画像に入っている。縦の大きさは画像の比率で決まる
+  // hitArea：クリックできる範囲（画像の幅と高さに対する割合）。両端の飾りとまわりの透明な部分を除いた、板の部分の長方形
+  buttons: {
+    start: { image: 'assets/images/ui/btn-start.png', width: 280, hitArea: { x: 0.05, y: 0.13, w: 0.9, h: 0.76 } }, // 990×324
+    next: { image: 'assets/images/ui/btn-next.png', width: 260, hitArea: { x: 0.05, y: 0.13, w: 0.9, h: 0.76 } }, // 964×323
+  },
+
   balls: {
     defaultId: 'dragon',
     list: [

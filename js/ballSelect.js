@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
 import { LogoLetter, measureLetter } from './startScreen.js';
-import { BlockButton, drawVerticalGradient, makeText } from './gloss.js';
+import { ImageButton, imageButtonSize, drawVerticalGradient, makeText } from './gloss.js';
 
 // ボール選択の画面：遊び方の画面の NEXT を押したあとに出す
 // 上に「CHOOSE YOUR BALL」の見出し、中央に5つのボールを横に並べ、いちばん下に NEXT ボタン
@@ -94,7 +94,7 @@ export class BallSelect {
     this.row = new PIXI.Container();
     this.choices = CONFIG.balls.list.map((info, i) => new BallChoice(info, () => this.select(i)));
     this.row.addChild(...this.choices);
-    this.button = new BlockButton('NEXT', THEME.button.next, onNext);
+    this.button = new ImageButton(CONFIG.buttons.next, onNext);
     this.view.addChild(this.background, this.heading, this.row, this.button);
     const first = CONFIG.balls.list.findIndex((b) => b.id === CONFIG.balls.defaultId);
     this.select(Math.max(0, first));
@@ -170,7 +170,6 @@ export class BallSelect {
   // 画面の大きさが変わったとき
   layout(width, height) {
     const t = THEME.ballSelect;
-    const btn = THEME.button.next;
     drawVerticalGradient(this.background, width, height, THEME.background.top, THEME.background.bottom);
 
     // 見出し（幅に収まらないときは縮める）
@@ -180,7 +179,7 @@ export class BallSelect {
     this.heading.position.set(width / 2, t.margin + headingH / 2);
 
     // NEXT ボタン：いちばん下
-    const buttonH = btn.height + THEME.button.depthPx;
+    const buttonH = imageButtonSize(CONFIG.buttons.next).height;
     const buttonY = height - t.margin - buttonH / 2;
     this.button.position.set(width / 2, buttonY);
 

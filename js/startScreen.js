@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { BlockButton, drawVerticalGradient } from './gloss.js';
+import { ImageButton, imageButtonSize, drawVerticalGradient } from './gloss.js';
 
 // スタート画面：石の壁が割れて開き、画像のロゴと START ボタンが出てくる
 // 1. 壁：画面全体を石の壁で覆う。「ガン」と揺れて、真ん中に横のギザギザのひびが入る
@@ -137,7 +137,7 @@ export class StartScreen {
     glowBlur.padding = THEME.startScreen.glowBlur * 6; // ぼかしが四角く切れないように、まわりに余白をとる
     this.glow.filters = [glowBlur];
     this.buttonWrap = new PIXI.Container(); // ボタンが出てくるときの大きさ（ボタン自身の大きさはマウスを乗せたときに使う）
-    this.button = new BlockButton('START', THEME.button.brass, onStart);
+    this.button = new ImageButton(CONFIG.buttons.start, onStart);
     this.buttonWrap.addChild(this.button);
     this.stage.addChild(this.ring, this.logo, this.glow, this.buttonWrap, this.wallLayer, this.particleLayer);
     this.view.addChild(this.background, this.stage);
@@ -205,7 +205,7 @@ export class StartScreen {
     this.logo.x = width / 2;
     this.buttonWrap.position.set(width / 2, height * t.buttonY);
     this.glow.position.set(width / 2, height * t.buttonY);
-    const b = THEME.button.brass;
+    const b = imageButtonSize(CONFIG.buttons.start);
     this.glow.clear().roundRect(-b.width / 2 - 26, -b.height / 2 - 22, b.width + 52, b.height + 44, 40).fill(t.glowColor);
     if (this.wall) this.buildWall();
     this.apply();
