@@ -117,12 +117,16 @@ export class Course {
   constructor() {
     this.view = new PIXI.Container();
     this.board = new PIXI.Graphics(); // 盤面とマス目
-    this.shapes = new PIXI.Graphics(); // スタートとブロック
+    this.startRing = new PIXI.Graphics(); // スタートの緑の輪（障害物ではない）
+    this.startFlash = new PIXI.Graphics(); // 発射の瞬間に、スタートの輪を一瞬明るくする
+    this.startFlash.alpha = 0;
+    this.startFlashMs = null; // 発射してからの時間（光っていないときは null）
+    this.shapes = new PIXI.Graphics(); // ブロック
     this.goalGlow = new PIXI.Graphics(); // ゴールのにじむ光
     this.goalGlow.filters = [new PIXI.BlurFilter({ strength: THEME.goal.glowBlur })];
     this.goalRing = new PIXI.Graphics(); // ゴールの輪
     this.flashes = new PIXI.Graphics(); // 当たったブロックを一瞬明るくする
-    this.view.addChild(this.board, this.shapes, this.goalGlow, this.goalRing, this.flashes);
+    this.view.addChild(this.board, this.startRing, this.startFlash, this.shapes, this.goalGlow, this.goalRing, this.flashes);
     this.timeMs = 0; // ゴールの光のための経過時間（deltaMS の合計）
     this.holeIndex = 0;
     this.rect = null; // 画面の上のコースの長方形
@@ -286,17 +290,39 @@ export class Course {
     drawGrid(g, x, y, w, h, this.cellPx);
     if (!this.goal) return; // まだホールを読み込んでいない
 
-    // スタート：緑のブロック（ボールが乗るマス）
-    const sg = this.shapes.clear();
-    const start = this.hole.start;
-    const cell = CONFIG.course.cell;
-    const sc = Math.floor(start.x / cell);
-    const sr = Math.floor(start.y / cell);
-    drawBlock(sg, x + sc * this.cellPx, y + sr * this.cellPx, this.cellPx, this.cellPx, THEME.blocks.green);
+    // スタート：緑の輪。入力中のボールは、この輪の中央に止まっている
+    this.drawStart();
 
     // ブロック：マス目1つずつ、つやのある立体に
+    const sg = this.shapes.clear();
     for (const o of this.obstacles) this.drawObstacle(sg, o);
     this.drawGoal();
+  }
+
+  // スタート：緑の輪。ブロックと同じ質感（下にずらした暗い影、面、左上のつや）
+  // 輪の真ん中を (0, 0) にして描き、位置はスタートに合わせる（発射のときに真ん中から広げるため）
+  drawStart() {
+    const t = THEME.start;
+    const colors = THEME.blocks[t.color];
+    const p = this.toScreen(this.hole.start.x, this.hole.start.y);
+    const r = t.radius * this.scale;
+    const rw = r * t.ringWidth;
+    const mid = r - rw / 2;
+    const g = this.startRing.clear();
+    g.circle(rw * 0.15, rw * 0.2, mid).stroke({ width: rw, color: colors.dark });
+    g.circle(0, 0, mid).stroke({ width: rw * 0.8, color: colors.face });
+    const a0 = Math.PI * 1.05;
+    g.moveTo(Math.cos(a0) * mid, Math.sin(a0) * mid)
+      .arc(0, 0, mid, a0, Math.PI * 1.6)
+      .stroke({ width: rw * 0.3, color: colors.light, cap: 'round' });
+    this.startRing.position.set(p.x, p.y);
+    this.startFlash.clear().circle(0, 0, mid).stroke({ width: rw * 1.2, color: t.flashColor });
+    this.startFlash.position.set(p.x, p.y);
+  }
+
+  // 発射の瞬間に呼ぶ：スタートの輪が一瞬だけ明るく光って、少し広がる
+  flashStart() {
+    this.startFlashMs = 0;
   }
 
   drawObstacle(g, o) {
@@ -309,21 +335,43 @@ export class Course {
     }
   }
 
-  // ゴール：黄色の輪。下と右を暗く、上と左を明るくして立体に
+  // ゴール：白と黒のチェッカー模様の輪
+  // 円周に沿って同じ大きさの区画に分け、太さ方向にも列に分けて、列ごとに白黒をずらす（市松模様）
+  // 外側と内側のふちに細い濃い縁取り。輪の大きさと位置、ゴールの判定は今までと同じ
   drawGoal() {
     const t = THEME.goal;
     const p = this.toScreen(this.goal.x, this.goal.y);
     const r = this.goal.r * this.scale;
     const rw = r * t.ringWidth;
+    const outer = r;
+    const inner = r - rw;
     const g = this.goalRing.clear();
-    g.circle(p.x + rw * 0.15, p.y + rw * 0.2, r - rw / 2).stroke({ width: rw, color: t.dark });
-    g.circle(p.x, p.y, r - rw / 2).stroke({ width: rw * 0.8, color: t.ring });
-    // 左上のつや（arc の前に moveTo で書き始めの位置へ移る）
-    const hr = r - rw / 2;
-    const a0 = Math.PI * 1.05;
-    g.moveTo(p.x + Math.cos(a0) * hr, p.y + Math.sin(a0) * hr)
-      .arc(p.x, p.y, hr, a0, Math.PI * 1.6)
-      .stroke({ width: rw * 0.3, color: t.light, cap: 'round' });
+    // 下の影：輪の形のまま、少し右下にずらす
+    g.circle(p.x + rw * 0.15, p.y + rw * 0.2, (outer + inner) / 2).stroke({ width: rw, color: t.shadow });
+    // 区画：segments × rows の、輪の一部（扇形の帯）
+    const rowW = rw / t.rows;
+    const segA = (Math.PI * 2) / t.segments;
+    const steps = 6; // 1区画の弧を何本の線で近づけるか
+    for (let row = 0; row < t.rows; row++) {
+      const r0 = inner + rowW * row;
+      const r1 = r0 + rowW;
+      for (let k = 0; k < t.segments; k++) {
+        const a0 = -Math.PI / 2 + segA * k;
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+          const a = a0 + (segA * i) / steps;
+          pts.push(p.x + Math.cos(a) * r1, p.y + Math.sin(a) * r1);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const a = a0 + (segA * i) / steps;
+          pts.push(p.x + Math.cos(a) * r0, p.y + Math.sin(a) * r0);
+        }
+        g.poly(pts).fill((k + row) % 2 === 0 ? t.checkerLight : t.checkerDark);
+      }
+    }
+    // 外側と内側のふちの縁取り
+    g.circle(p.x, p.y, outer).stroke({ width: t.edgeWidth, color: t.edge });
+    g.circle(p.x, p.y, inner).stroke({ width: t.edgeWidth, color: t.edge });
     const glow = this.goalGlow.clear();
     glow.circle(p.x, p.y, r * 1.05).fill(t.glow);
   }
@@ -336,6 +384,18 @@ export class Course {
     this.timeMs += dtMs;
     const wave = 0.5 - 0.5 * Math.cos((this.timeMs / t.periodMs) * Math.PI * 2);
     this.goalGlow.alpha = t.glowAlpha.min + (t.glowAlpha.max - t.glowAlpha.min) * wave;
+
+    // 発射の瞬間：スタートの輪が明るく光って少し広がり、元に戻る（時間は deltaMS で数える）
+    if (this.startFlashMs !== null) {
+      const s = THEME.start;
+      this.startFlashMs += dtMs;
+      const k = Math.min(1, this.startFlashMs / s.flashMs);
+      const grow = 1 + (s.flashScale - 1) * Math.sin(Math.PI * k);
+      this.startRing.scale.set(grow);
+      this.startFlash.scale.set(grow);
+      this.startFlash.alpha = s.flashAlpha * (1 - k);
+      if (k >= 1) this.startFlashMs = null;
+    }
 
     const g = this.flashes.clear();
     const cp = this.cellPx;
@@ -354,5 +414,9 @@ export class Course {
   // やり直し：光を消す
   reset() {
     for (const o of this.obstacles) o.flashStart = null;
+    this.startFlashMs = null;
+    this.startFlash.alpha = 0;
+    this.startRing.scale.set(1);
+    this.startFlash.scale.set(1);
   }
 }

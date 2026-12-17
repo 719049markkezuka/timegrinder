@@ -35,14 +35,30 @@ export const THEME = {
 
   // ゴール：黄色の輪。ゆっくり光る
   goal: {
-    ring: 0xffd54a,
-    light: 0xfff0a8,
-    dark: 0xc79a1c,
-    ringWidth: 0.22, // 輪の太さ（ゴールの半径に対する割合）
+    ringWidth: 0.3, // 輪の太さ（ゴールの半径に対する割合）。外側の大きさは変えず、内側へ太くする（チェッカー模様の2列が見えるように）
+    // 白と黒のチェッカー模様：円周に沿って segments 個の区画に分け、太さ方向にも rows 列に分けて、列ごとに白黒をずらす
+    segments: 16, // 円周の区画の数（偶数にすると、つなぎ目でも白黒が交互になる）
+    rows: 2, // 太さ方向の列の数
+    checkerLight: 0xffffff, // 白
+    checkerDark: 0x1b1e2c, // 黒
+    edge: 0x10142e, // 外側と内側のふちの、細い濃い縁取り
+    edgeWidth: 1.5, // 縁取りの太さ（px）
+    shadow: 0x10142e, // 輪の下の影（少し右下にずらす）
     glow: 0xffe98a,
-    glowAlpha: { min: 0.2, max: 0.6 }, // 光の強さ
+    glowAlpha: { min: 0.12, max: 0.4 }, // 光の強さ（チェッカー模様がはっきり見えるように控えめに）
     glowBlur: 14, // 光のにじみ（BlurFilter の強さ）
     periodMs: 1800, // 光が強くなって弱くなるまでの時間（ミリ秒）
+  },
+
+  // スタート：緑の輪（ブロックと同じつやのある質感）。障害物ではないので当たり判定はない
+  start: {
+    radius: 44, // 輪の半径（コースの単位。ゴールの輪と同じくらい）
+    ringWidth: 0.3, // 輪の太さ（半径に対する割合。ゴールと同じ）
+    color: 'green', // blocks の名前（face、light、dark を使う）
+    flashColor: 0xffffff, // 発射の瞬間に光る色
+    flashAlpha: 0.9, // 光のいちばん強いとき
+    flashMs: 280, // 光って広がり、元に戻るまでの時間（ミリ秒）
+    flashScale: 1.25, // いちばん広がったときの大きさ
   },
 
   // ボール：つやのある白い丸と、上の小さな光の点
