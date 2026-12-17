@@ -6,8 +6,7 @@ import { Course } from './course.js';
 import { Hud } from './hud.js';
 import { Sample } from './sample.js';
 import { ScoreReveal } from './scoreReveal.js';
-import { LogoLetter, measureLetter } from './startScreen.js';
-import { ImageButton, imageButtonSize, drawVerticalGradient, makeText } from './gloss.js';
+import { ImageButton, imageButtonSize, drawVerticalGradient, bitmapText, labelText, setType, typeRange } from './gloss.js';
 
 // 遊び方の画面：スタート画面の START を押したあとに出す
 // 上に「HOW TO PLAY」の見出し、中央にゲーム画面を小さくした見本のアニメーション、
@@ -48,57 +47,18 @@ export class HowToPlay {
     this.view = new PIXI.Container();
     this.view.visible = false;
     this.background = new PIXI.Graphics();
-    this.heading = this.buildHeading(renderer);
+    this.heading = bitmapText(t.heading, { anchorX: 0.5, anchorY: 0.5 }); // 見出し：ビットマップフォントの大見出し
     this.shadow = new PIXI.Graphics(); // 見本の画面の下の影
     this.frame = new PIXI.Graphics(); // 見本の画面のふち（見本の上に重ねる）
     this.demo = this.buildDemo(renderer);
     this.demoMask = new PIXI.Graphics();
     this.demo.mask = this.demoMask;
     this.dots = new PIXI.Graphics();
-    this.dotNumbers = [1, 2, 3].map((n) => makeText(String(n), t.dotRadius * 1.2, {
-      weight: THEME.font.heavy, anchorX: 0.5, anchorY: 0.5,
-    }));
-    this.caption = makeText('', t.captionSize, {
-      weight: THEME.font.heavy,
-      stroke: { color: THEME.button.textOutline, width: t.captionOutlineWidth },
-      anchorX: 0.5,
-      anchorY: 0.5,
-    });
+    this.dotNumbers = [1, 2, 3].map((n) => labelText(String(n), { anchorX: 0.5, anchorY: 0.5 }));
+    this.caption = labelText('', { anchorX: 0.5, anchorY: 0.5 }); // 説明文：Web フォントの最小ラベル
     this.button = new ImageButton(CONFIG.buttons.next, onNext);
     this.view.addChild(this.background, this.heading, this.shadow, this.demo, this.demoMask, this.frame, this.dots, ...this.dotNumbers, this.caption, this.button);
     this.size = { w: 0, h: 0 };
-  }
-
-  // 見出し：ロゴと同じ、カラフルでぷっくりした文字（js/startScreen.js の LogoLetter）を小さめに
-  buildHeading(renderer) {
-    const t = THEME.howToPlay;
-    const title = THEME.title;
-    const c = new PIXI.Container();
-    const ref = measureLetter(renderer, 'E');
-    const spaceW = title.size * 0.3;
-    let x = 0;
-    let colorIndex = 0;
-    let order = 0;
-    for (const ch of t.heading) {
-      if (ch === ' ') {
-        x += spaceW;
-        continue;
-      }
-      const size = measureLetter(renderer, ch);
-      const colors = THEME.blocks[title.colors[colorIndex % title.colors.length]];
-      colorIndex++;
-      const letter = new LogoLetter(ch, colors, ref, size);
-      letter.position.set(x + size.width / 2, 0);
-      letter.rotation = (order % 2 === 0 ? -1 : 1) * t.headingTilt;
-      c.addChild(letter);
-      x += size.width + title.letterGap;
-      order++;
-    }
-    this.headingW = x - title.letterGap;
-    this.headingH = ref.bottom - ref.top + title.depthOffset;
-    c.pivot.set(this.headingW / 2, 0);
-    c.scale.set(t.headingScale);
-    return c;
   }
 
   // 見本のゲーム画面：本物と同じ部品を、大きな画面の大きさで配置する
@@ -119,8 +79,8 @@ export class HowToPlay {
     // 本物と同じ配置の計算で並べる
     this.areas = this.hud.layout(width, height);
     this.course.layout(this.areas.course, this.areas.scale);
-    this.sample.layout(this.areas.lane, this.areas.scale);
-    this.bars.layout(this.areas.bars);
+    this.sample.layout(this.areas.lane, this.areas.scale, height);
+    this.bars.layout(this.areas.bars, height);
     this.reveal.layout(width, height);
     this.course.loadHole(0); // 見本のホールのゴールまでの時間をここで前もって求める
     this.sample.setSpeed(DEMO_HOLE.speed);
@@ -164,17 +124,19 @@ export class HowToPlay {
     this.size = { w: width, h: height };
     drawVerticalGradient(this.background, width, height, THEME.background.top, THEME.background.bottom);
 
-    // 見出し（幅に収まらないときは縮める）
-    const hs = Math.min(t.headingScale, (width * 0.9) / this.headingW);
-    this.heading.scale.set(hs);
-    const headingH = this.headingH * hs;
+    // 見出し（幅に収まらないときは、大見出しの大きさの範囲で縮める）
+    setType(this.heading, null, 'heading', height, width * 0.9);
+    const headingH = typeRange('heading', height).max;
     this.heading.position.set(width / 2, t.margin + headingH / 2);
 
     // 下から：NEXT ボタン、説明文、1・2・3 の印
+    const captionSize = typeRange('label', height).max;
+    this.screenH = height;
+    for (const num of this.dotNumbers) setType(num, null, 'label', height);
     const buttonH = imageButtonSize(CONFIG.buttons.next).height;
     const buttonY = height - t.margin - buttonH / 2;
-    const captionY = buttonY - buttonH / 2 - t.captionGap - t.captionSize / 2;
-    const dotsY = captionY - t.captionSize / 2 - t.captionGap - t.dotRadius;
+    const captionY = buttonY - buttonH / 2 - t.captionGap - captionSize / 2;
+    const dotsY = captionY - captionSize / 2 - t.captionGap - t.dotRadius;
     this.button.position.set(width / 2, buttonY);
     this.caption.position.set(width / 2, captionY);
     this.captionMaxW = width * 0.94;
@@ -219,13 +181,10 @@ export class HowToPlay {
       g.circle(x, this.dotsY, t.dotRadius).stroke({ width: t.dotOutlineWidth, color: t.dotOutline, alignment: 1 });
       const num = this.dotNumbers[i];
       num.position.set(x, this.dotsY);
-      num.style.fill = on ? 0xffffff : t.dotOffText;
-      num.style.stroke = on ? { color: t.dotOutline, width: 4, join: 'round' } : null;
+      num.alpha = on ? 1 : t.dotOffAlpha;
     }
-    this.caption.text = t.captions[active];
-    // 画面がせまいときだけ、幅に収まるように縮める
-    this.caption.scale.set(1);
-    if (this.captionMaxW && this.caption.width > this.captionMaxW) this.caption.scale.set(this.captionMaxW / this.caption.width);
+    // 説明文：幅に収まらないときは、最小ラベルの大きさの範囲で縮める
+    setType(this.caption, t.captions[active], 'label', this.screenH ?? THEME.type.baseHeight, this.captionMaxW ?? Infinity);
   }
 
   // 場面に入る

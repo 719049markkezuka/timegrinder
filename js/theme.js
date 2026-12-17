@@ -84,10 +84,9 @@ export const THEME = {
 
   // 画面上部
   top: {
-    heightPx: 76, // 上の帯の高さ（px）
+    heightPx: 92, // 上の帯の高さ（px）
     margin: 18, // 画面の端からのすき間（px）
-    holeColor: 0xf4cb5a, // 「HOLE 3」の色
-    badge: { fill: 0xc15cdb, rim: 0x8a4fd0, rimWidth: 4, radius: 22, width: 150, height: 56, gloss: 0.22 },
+    badge: { fill: 0xc15cdb, rim: 0x8a4fd0, rimWidth: 4, radius: 22, width: 190, height: 76, gloss: 0.22 },
   },
 
   // 盤面の下の帯（入力、答え合わせ、結果）
@@ -98,11 +97,10 @@ export const THEME = {
     rimAlpha: 0.7,
     radius: 14,
     heightPx: 150,
-    textColor: 0xffffff,
-    outline: 0x2f5bdb, // 文字の縁取り
-    outlineWidth: 6,
-    accent: 0xffe53b, // 点数の数字
     cursorBlinkMs: 500, // 入力のカーソルが点いている（消えている）時間（ミリ秒）
+    cursorWidth: 4, // 入力のカーソルの太さ（px）
+    cursorColor: 0xf3d48a,
+    gap: 14, // 文字のまとまりの間のすき間（px）。ラベルと数字の間はこの半分
   },
 
   // 答え合わせのバー
@@ -111,10 +109,10 @@ export const THEME = {
     actual: { face: 0xe0403e, light: 0xff8577, dark: 0xa42329 }, // 実際：赤
     track: 0x1f2a55, // バーの溝
     height: 20, // バーの太さ（px）
-    gap: 6, // バーとバーのすき間（px）
+    gap: 12, // バーとバーのすき間（px）
     radius: 10, // 角の丸さ（px）
-    nameWidth: 64, // 左のラベルの幅（px）
-    valueWidth: 110, // 右の秒数の幅（px）
+    nameWidth: 92, // 左のラベルの幅（px）
+    valueWidth: 130, // 右の秒数の幅（px）
     tick: 0x8c9ad0, // 時間の目盛りの色
   },
 
@@ -155,19 +153,13 @@ export const THEME = {
       dustSpread: 70, // 横に散る速さ（px/秒）
       dustGravity: 240, // ほこりが落ちる重さ（px/秒²）
       dustAlpha: 0.8,
-      plaqueFont: 'Georgia, "Times New Roman", serif', // 札の文字（セリフ体）
-      plaqueSize: 34, // 札の文字の大きさ（画像の px）
-      plaqueWeight: 'bold',
-      plaqueSpacing: 1,
-      plaqueColor: 0x3a2410, // 刻まれた文字の濃い茶色
-      plaqueLight: 0xf3dfa4, // 刻んだ溝の下側の明るいふち
-      plaqueLightAlpha: 0.55,
-      plaqueLightOffset: 1.5, // 明るいふちのずれ（画像の px）
+      plaqueTint: 0x5a3a1c, // 札の文字：ビットマップフォントの色に掛けて濃い茶色にし、真ちゅうの札に刻んだように見せる
     },
     backdrop: 0x000000, // 背景の画像の上に重ねて、ほんの少し暗くする色
     backdropAlpha: 0.2,
-    caption: 0xc9d3f5, // 上の「HOLE 3 の点数」の色
-    captionSize: 26,
+    captionShadow: 0x000000, // 上の「HOLE 3 SCORE」の後ろの暗い影（背景の歯車の上でも読めるように）
+    captionShadowAlpha: 1,
+    captionShadowBlur: 4,
     spinDigitsPerSec: 22, // 回っている速さ（1秒に何個の数字が通り過ぎるか）
     stopIntervalMs: 350, // 1桁が止まるまでの間（ミリ秒）
     popScale: 1.3, // 止まる瞬間に、桁が大きくなる倍率
@@ -182,48 +174,17 @@ export const THEME = {
     nextMargin: 10, // NEXT ボタンと画面の下の端のすき間の最小（px）
   },
 
-  // ホールが切り替わるときの演出（js/transition.js）：斜めの青い層と、ロゴと同じ文字
+  // ホールが切り替わるときの演出（js/transition.js）：斜めの青い層と、ビットマップフォントの大見出しの文字
   transition: {
     layerColors: [0x1d3a9a, 0x2c62d8, 0x4d8ff4], // 層の色。奥から、濃い青、青、明るい青
     slantDeg: 20, // 層の辺の傾き（度）
     edgeColor: 0xbfdcff, // 層の進む方向の端の、少し明るい細い線
     edgeWidth: 4, // その線の太さ（px）
     edgeAlpha: 0.85,
-    colors: ['cyan', 'yellow', 'red', 'green'], // 文字の色を順に（青い背景に溶けないよう、青は使わない）
-    textScale: 1.25, // ロゴの文字の大きさに対する倍率
     maxWidth: 0.86, // 文字の幅の上限（画面の幅に対する割合）
-    spaceWidth: 0.32, // 空白の幅（文字の大きさに対する割合）
-    tilt: 0.05, // 1文字ずつの傾き（ラジアン）
   },
 
-  // スタート画面（js/startScreen.js）
-  title: {
-    lines: ['TIME', 'GUESSER'], // ロゴの文字（上の段、下の段）
-    size: 128, // ロゴの文字の大きさ（px）
-    colors: ['cyan', 'blue', 'red', 'yellow', 'green'], // 1文字ずつ順番に使うブロックの色（blocks の名前）
-    outline: 0x22285e, // 太い濃い紺の縁取り
-    outlineWidth: 16,
-    depth: 0x121638, // 少し下にずらした厚みの影
-    depthOffset: 11, // 厚みの影のずれ（px）
-    glossPart: 0.4, // つや（ブロックの light の色）を重ねる範囲（上からの割合）
-    shadePart: 0.3, // 影（ブロックの dark の色）を重ねる範囲（下からの割合）
-    letterGap: -6, // 文字と文字のすき間（px）。マイナスで縁取りを少し重ねる
-    lineGap: 6, // 上の段と下の段のすき間（px）
-    tiltMax: 0.09, // 1文字ずつの傾きのばらつき（ラジアン）
-    liftMax: 9, // 1文字ずつの高さのばらつき（px）
-    dropPx: 700, // 落ちてくる高さ（px）
-    letterDelayMs: 85, // となりの文字が落ち始めるまでの間（ミリ秒）
-    fallMs: 380, // 落ちてくる時間（ミリ秒）
-    bounceMs: 420, // 着地してはずむ時間（ミリ秒）
-    bouncePx: 26, // はずむ高さ（px）
-    squash: 0.14, // 着地の瞬間につぶれる割合
-    floatPx: 8, // ふわふわ上下に動く幅（px）
-    floatPeriodMs: 2400, // ふわふわの1往復の時間（ミリ秒）
-    logoY: 0.4, // ロゴの中心の高さ（画面の高さに対する割合）
-    buttonY: 0.78, // ボタンの中心の高さ（画面の高さに対する割合）
-  },
-
-  // スタート画面（js/startScreen.js）：壁が割れて、画像のロゴと真ちゅうと濃い緑の START ボタンが出る
+  // スタート画面（js/startScreen.js）：壁が割れて、画像のロゴと画像の START ボタンが出る
   startScreen: {
     background: { top: 0x1c3029, bottom: 0x0d1714 }, // 壁が開いたあとの背景（暗い緑の、ごく弱い縦のグラデーション）
     logoHeight: 0.6, // ロゴの高さ（画面の高さに対する割合）
@@ -258,7 +219,7 @@ export const THEME = {
 
   // ボタンの動き（画像のボタン START と NEXT、ブロックと同じ質感の TITLE）
   button: {
-    back: { width: 200, height: 54, textSize: 28, color: 'blue' }, // スコアカードの TITLE
+    back: { width: 200, height: 54, color: 'blue' }, // スコアカードの TITLE
     hoverBright: 0.16, // 画像のボタンにマウスを乗せたときの明るさ（同じ画像を加算合成で重ねる濃さ）
     radius: 22, // 角の丸さ（px）
     outline: 0x22285e, // 縁取り
@@ -267,8 +228,6 @@ export const THEME = {
     depthPx: 9, // 厚みの影の高さ（px）
     gloss: 0.42, // 上側のつや（ブロックの light の色）の範囲
     shade: 0.26, // 下側の影（ブロックの dark の色）の範囲
-    textOutline: 0x22285e, // 文字の縁取り
-    textOutlineWidth: 7,
     hoverScale: 1.07, // マウスを乗せたときの大きさ
     pressPx: 6, // 押したときに沈む深さ（px）
     easeMs: 70, // 大きさや沈み方が目標に近づく速さ（ミリ秒。小さいほど速い）
@@ -276,9 +235,7 @@ export const THEME = {
 
   // 遊び方の画面（js/howToPlay.js）
   howToPlay: {
-    heading: 'HOW TO PLAY', // 見出し（ロゴと同じ文字を小さく）
-    headingScale: 0.42, // ロゴの文字の大きさに対する倍率
-    headingTilt: 0.06, // 1文字ずつの傾き（ラジアン）
+    heading: 'HOW TO PLAY', // 見出し（ビットマップフォントの大見出し）
     demoScreen: { width: 1100, height: 720 }, // 見本のゲーム画面を作るときの大きさ（px）。これを縮めて出す
     demoMaxWidth: 0.55, // 見本の画面の幅の上限（画面の幅に対する割合）
     demoMaxHeight: 0.5, // 見本の画面の高さの上限（画面の高さに対する割合）
@@ -294,23 +251,19 @@ export const THEME = {
     dotGap: 84, // 印の中心どうしの間（px）
     dotOn: 'yellow', // 今の場面の印の色（theme.js の blocks の名前）
     dotOff: 0x2a3566, // ほかの印の色
-    dotOffText: 0x7f8cc0,
+    dotOffAlpha: 0.55, // ほかの印の数字の濃さ
     dotOutline: 0x22285e,
     dotOutlineWidth: 4,
     dotLine: 0x56679e, // 印をつなぐ線
-    captionSize: 44, // 説明文の大きさ（px）
-    captionOutlineWidth: 9, // 説明文の縁取りの太さ（px）
     captionGap: 22, // 印と説明文、説明文とボタンのすき間（px）
-    captions: ['コースと、ボールの速さを見る', 'ゴールまでの時間を予想して入力', '近いほど高得点（100点満点）'],
+    captions: ['Watch the course and the ball\'s speed', 'Guess the time and type it in', 'The closer you are, the higher your score (out of 100)'],
     margin: 18, // 画面の上と下のすき間（px）
     gap: 14, // 部品どうしのすき間（px）
   },
 
   // ボール選択の画面（js/ballSelect.js）
   ballSelect: {
-    heading: 'CHOOSE YOUR BALL', // 見出し（ロゴと同じ文字を小さく）
-    headingScale: 0.42, // ロゴの文字の大きさに対する倍率
-    headingTilt: 0.06, // 1文字ずつの傾き（ラジアン）
+    heading: 'CHOOSE YOUR BALL', // 見出し（ビットマップフォントの大見出し）
     ballSize: 170, // ボールの画像の直径（px）。画面がせまいときは縮める
     ballGap: 44, // ボールどうしのすき間（px）
     maxWidth: 0.92, // 5つのボールの並びの幅の上限（画面の幅に対する割合）
@@ -325,41 +278,40 @@ export const THEME = {
     ringGlow: 0xffe98a, // 輪の外側のにじみ
     ringGlowAlpha: 0.35,
     ringGlowWidth: 18,
-    nameSize: 30, // 名前の文字の大きさ（px）
     nameGap: 26, // ボールと名前のすき間（px）
-    nameColor: 0x9fb0e6, // 選んでいないボールの名前の色
-    nameSelected: 0xffffff, // 選んだボールの名前の色
-    nameOutline: 0x22285e,
-    nameOutlineWidth: 7,
+    nameDim: 0xb0b0b0, // 選んでいないボールの名前を暗くする色（ビットマップフォントの色に掛ける）
     margin: 18, // 画面の上と下のすき間（px）
   },
 
   // 速さの見本の盤面
   sample: {
     tick: 0x56679e, // 目盛りの色
-    captionColor: 0xc9d3f5,
   },
 
   // 盤面どうしのすき間（px）
   layout: { gap: 12, bottom: 12 },
 
-  // 文字：太く丸みのある書体（index.html で読み込み、読み込みが終わってから描く）
-  font: {
-    family: '"M PLUS Rounded 1c", sans-serif',
-    weight: '800',
-    heavy: '900',
-  },
-  size: {
-    hole: 22, // 左上の「HOLE 3」
-    badge: 34, // 平均点
-    badgeLabel: 13, // バッジの上の「平均点」
-    band: 34, // 帯の大きな文字
-    bandSmall: 20, // 帯の小さな文字
-    label: 15, // バーのラベル、目盛りの数字、見本の説明
-    cardTitle: 30, // スコアカードの見出し
-    cardCell: 24, // スコアカードの表
+  // 文字（js/gloss.js の bitmapText、labelText、setType）
+  // 4つの大きさは、画面の高さが baseHeight（1080px）のときの値。実際の画面の高さに合わせて比率で縮める
+  // 文字が長くて幅に収まらないときは、max から min までの間で小さくする
+  type: {
+    baseHeight: 1080,
+    display: { min: 64, max: 90 }, // 特大：9ホールのまとめの平均点
+    heading: { min: 44, max: 56 }, // 大見出し：HOW TO PLAY、CHOOSE YOUR BALL、切り替えの HOLE 3 と RESULT、スコアカードの見出し
+    subheading: { min: 32, max: 40 }, // 中見出し：上のホール番号と平均点、入力の数字、ボールの名前、予想・実際・差の数字、札の文字、表の数字、ボタンの文字
+    label: { min: 22, max: 26 }, // 最小ラベル：Guess などのラベル、キー操作の案内、遊び方の説明文、目盛りの数字
+    // 見出し、数字などの大きな文字：ビットマップフォント（config.js の fonts.bitmap）。大文字にして出す
+    bitmapFont: 'TimeGuesser',
+    bitmapGlyphTop: 0.03, // 1行の高さに対する、文字の上の端の位置（縦の真ん中をそろえるため）
+    bitmapGlyphBottom: 0.78, // 文字の下の端の位置
+    // 小さな文字：Web フォント（index.html で読み込む）。真ちゅうの色に濃い茶色の縁取り。普通の文の書き方で出す
+    labelFont: '"Cormorant Garamond", Georgia, serif',
+    labelWeight: '700',
+    labelColor: 0xc9a45c,
+    labelOutline: 0x3a2410,
+    labelOutlineWidth: 4,
   },
 
   // スコアカードの盤面
-  card: { width: 620, rowHeight: 36, padding: 26 },
+  card: { width: 760, rowHeight: 46, padding: 26 },
 };

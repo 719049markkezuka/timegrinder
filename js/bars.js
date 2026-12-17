@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { drawBar, makeText } from './gloss.js';
+import { drawBar, bitmapText, labelText, setType } from './gloss.js';
 
 // 答え合わせの2本のバー（盤面の下の帯の中に出す）
 // - 予想のバー（水色）：予想した秒数の分だけ伸びて止まる
@@ -13,10 +13,12 @@ export class Bars {
     this.g = new PIXI.Graphics();
     this.axisLabels = new PIXI.Container();
     const t = THEME.bars;
-    this.predName = makeText('予想', THEME.size.label, { color: t.predicted.light, weight: THEME.font.heavy, anchorY: 0.5 });
-    this.actualName = makeText('実際', THEME.size.label, { color: t.actual.light, weight: THEME.font.heavy, anchorY: 0.5 });
-    this.predValue = makeText('', THEME.size.label, { anchorX: 1, anchorY: 0.5 });
-    this.actualValue = makeText('', THEME.size.label, { anchorX: 1, anchorY: 0.5 });
+    // 左のラベルは Web フォント、右の秒数はビットマップフォント
+    this.predName = labelText('Guess', { anchorY: 0.5 });
+    this.actualName = labelText('Actual', { anchorY: 0.5 });
+    this.predValue = bitmapText('', { anchorX: 1, anchorY: 0.5 });
+    this.actualValue = bitmapText('', { anchorX: 1, anchorY: 0.5 });
+    this.screenH = THEME.type.baseHeight;
     this.view.addChild(this.g, this.axisLabels, this.predName, this.actualName, this.predValue, this.actualValue);
     this.rect = null;
     this.reset();
@@ -30,10 +32,13 @@ export class Bars {
     this.view.visible = false;
   }
 
-  // rect：バーを置く範囲（px）
-  layout(rect) {
+  // rect：バーを置く範囲（px）、screenH：文字の大きさを決める画面の高さ
+  layout(rect, screenH = THEME.type.baseHeight) {
     this.rect = rect;
+    this.screenH = screenH;
     const t = THEME.bars;
+    setType(this.predName, null, 'label', screenH, t.nameWidth - 8);
+    setType(this.actualName, null, 'label', screenH, t.nameWidth - 8);
     this.x0 = rect.x + t.nameWidth;
     this.x1 = rect.x + rect.w - t.valueWidth;
     this.row1 = rect.y;
@@ -91,7 +96,8 @@ export class Bars {
     const per = this.pxPerSec;
     const every = [1, 2, 5, 10, 20].find((n) => n * per >= 36) ?? 50;
     for (let s = 0; s <= this.maxSec; s += every) {
-      const t = makeText(`${s}`, THEME.size.label - 2, { color: THEME.bars.tick, anchorX: 0.5 });
+      const t = labelText(`${s}`, { anchorX: 0.5 });
+      setType(t, null, 'label', this.screenH);
       t.position.set(this.x0 + s * per, this.axisY + 5);
       this.axisLabels.addChild(t);
     }
@@ -120,8 +126,8 @@ export class Bars {
     }
     g.stroke({ width: 2, color: t.tick });
 
-    // 右の数字：伸びている間は今の秒数、止まったらその秒数
-    this.predValue.text = `${predSec.toFixed(2)} 秒`;
-    this.actualValue.text = `${actualSec.toFixed(2)} 秒`;
+    // 右の数字（秒）：伸びている間は今の秒数、止まったらその秒数
+    setType(this.predValue, predSec.toFixed(2), 'subheading', this.screenH, t.valueWidth - 8);
+    setType(this.actualValue, actualSec.toFixed(2), 'subheading', this.screenH, t.valueWidth - 8);
   }
 }

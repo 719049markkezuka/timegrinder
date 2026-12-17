@@ -29,6 +29,11 @@ export const CONFIG = {
     next: { image: 'assets/images/ui/btn-next.png', width: 260, hitArea: { x: 0.05, y: 0.13, w: 0.9, h: 0.76 } }, // 964×323
   },
 
+  // ビットマップフォント（BMFont のテキスト形式。同じフォルダの timeguesser.png と1組。フォント名は "TimeGuesser"）
+  fonts: {
+    bitmap: 'assets/fonts/timeguesser.fnt',
+  },
+
   balls: {
     defaultId: 'dragon',
     list: [

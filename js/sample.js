@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { drawBoard, makeText } from './gloss.js';
+import { drawBoard, labelText, setType, typeRange } from './gloss.js';
 import { Trail } from './trail.js';
 
 // 速さの見本：盤面の下の小さめの盤面
@@ -13,7 +13,7 @@ export class Sample {
     this.frame = new PIXI.Graphics();
     this.ball = new PIXI.Sprite(); // 選んだボールの画像（コースのボールと同じ直径）
     this.ball.anchor.set(0.5);
-    this.caption = makeText('速さの見本：コースのボールと同じ速さ', THEME.size.label, { color: THEME.sample.captionColor });
+    this.caption = labelText('Speed sample: the same speed as the ball on the course');
     this.trail = new Trail(); // 軌跡の残像（コースのボールと同じ。ボールの下に描く）
     this.view.addChild(this.frame, this.trail.view, this.ball, this.caption);
     this.lastX = null; // 前のフレームの位置（右端から左端に戻ったことを知るため）
@@ -24,8 +24,8 @@ export class Sample {
     this.drawnRadius = null;
   }
 
-  // rect：レーンの長方形（px）、scale：コースの単位 → px
-  layout(rect, scale) {
+  // rect：レーンの長方形（px）、scale：コースの単位 → px、screenH：文字の大きさを決める画面の高さ
+  layout(rect, scale, screenH = THEME.type.baseHeight) {
     this.rect = rect;
     this.scale = scale;
     const pad = THEME.board.padding;
@@ -39,7 +39,8 @@ export class Sample {
       g.moveTo(x, rect.y + rect.h - len).lineTo(x, rect.y + rect.h);
     }
     g.stroke({ width: 2, color: THEME.sample.tick });
-    this.caption.position.set(rect.x - pad, rect.y - pad - THEME.size.label - 8);
+    setType(this.caption, null, 'label', screenH, rect.w + pad * 2);
+    this.caption.position.set(rect.x - pad, rect.y - pad - typeRange('label', screenH).max - 8);
     this.draw();
   }
 
