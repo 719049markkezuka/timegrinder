@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { makeText, ImageButton, imageButtonSize } from './gloss.js';
+import { typeText, setType, ImageButton, imageButtonSize } from './gloss.js';
 
 // 1ホールの点数の演出：ネオンランプ時計（ニキシー管）
 // 背景の画像（config.js の nixie.background）で画面全体を覆い、その下の木のテーブルの上に時計を置く
@@ -138,7 +138,7 @@ export class ScoreReveal {
     shadowBlur.padding = n.shadowBlur * 4;
     this.shadow.filters = [shadowBlur];
     this.shadow.alpha = n.shadowAlpha;
-    this.caption = makeText('', t.captionSize, { color: t.caption, weight: THEME.font.heavy, anchorX: 0.5, anchorY: 1 });
+    this.caption = typeText('subheading', '', { anchorX: 0.5, anchorY: 1 }); // 上の「HOLE 3 SCORE」：中見出し
 
     // 本体の画像と数字をまとめた Container（振動はここにかける。数字が管からずれない）
     this.body = new PIXI.Container();
@@ -181,22 +181,12 @@ export class ScoreReveal {
     this.point.position.set(c.point[0], c.point[1]);
     this.body.addChild(this.point);
 
-    // 札の文字：札に刻まれたような濃い茶色のセリフ体。下に明るい線を1px ずらして重ね、刻んだように見せる
-    const plaqueStyle = (fill) => ({
-      fontFamily: n.plaqueFont,
-      fontSize: n.plaqueSize,
-      fontWeight: n.plaqueWeight,
-      fill,
-      letterSpacing: n.plaqueSpacing,
-    });
+    // 札の文字：中見出し
+    // 札は時計と一緒に拡大・縮小するので、札の Container だけ逆の倍率にして、文字の大きさを画面の px で決める
     this.plaque = new PIXI.Container();
-    this.plaqueLight = new PIXI.Text({ text: '', style: plaqueStyle(n.plaqueLight) });
-    this.plaqueLight.anchor.set(0.5);
-    this.plaqueLight.alpha = n.plaqueLightAlpha;
-    this.plaqueLight.position.set(0, n.plaqueLightOffset);
-    this.plaqueText = new PIXI.Text({ text: '', style: plaqueStyle(n.plaqueColor) });
-    this.plaqueText.anchor.set(0.5);
-    this.plaque.addChild(this.plaqueLight, this.plaqueText);
+    this.plaqueText = typeText('subheading', '', { anchorX: 0.5, anchorY: 0.5 });
+    this.plaqueText.tint = n.plaqueTint;
+    this.plaque.addChild(this.plaqueText);
     this.plaque.position.set(c.plaque[0], c.plaque[1]);
     this.body.addChild(this.plaque);
 
@@ -235,7 +225,7 @@ export class ScoreReveal {
   // intro：切り替わりの演出（背景が降ってくる → 時計が置かれる → 明かりが灯る）をしてからルーレットを始めるか
   start(text, holeNumber, { intro = true } = {}) {
     const t = THEME.reveal;
-    this.caption.text = `HOLE ${holeNumber} の点数`;
+    this.captionText = `HOLE ${holeNumber} SCORE`;
     const digits = toFiveDigits(text);
     this.slots = this.tubes.map((tube, i) => {
       tube.scale.set(1);
@@ -253,10 +243,7 @@ export class ScoreReveal {
     // 札の文字は、すべての桁が止まってから出す
     const shown = `${digits.slice(0, 3)}.${digits.slice(3)}`;
     const label = `SCORE: ${shown} / 100.00 PTS`;
-    this.plaqueText.text = label;
-    this.plaqueLight.text = label;
-    const maxW = CONFIG.nixie.plaqueWidth;
-    this.plaque.scale.set(Math.min(1, maxW / Math.max(1, this.plaqueText.width)));
+    this.plaqueLabel = label;
     this.plaque.visible = false;
 
     this.elapsedMs = 0;
@@ -484,6 +471,10 @@ export class ScoreReveal {
     this.shadow.position.set(w / 2, bottom - clockH * n.shadowHeight * 0.3);
     this.shadow.scale.set((clockW * n.shadowWidth) / 2 / 100, (clockH * n.shadowHeight) / 2 / 100);
     this.caption.position.set(w / 2, this.baseY - 6);
+    setType(this.caption, this.captionText ?? '', 'subheading', h, w * 0.9);
+    // 札の文字：札の幅に収まらないときは、中見出しの大きさの範囲で縮める
+    this.plaque.scale.set(1 / s);
+    setType(this.plaqueText, this.plaqueLabel ?? '', 'subheading', h, c.plaqueWidth * s);
     this.placeNext();
   }
 

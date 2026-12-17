@@ -1,11 +1,11 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { LogoLetter, measureLetter } from './startScreen.js';
+import { typeText, setType } from './gloss.js';
 
 // ホールが切り替わるときの演出（「HOLE 3」や「RESULT」）
 // 斜めに傾いた平行四辺形の層（奥から濃い青、青、明るい青）を使う
 // 1. 入ってくる：層が左の画面外から右へ、奥の層から順に時間差でスライドしてきて画面を覆う（最初は速く、最後はなめらかに止まる）
-// 2. 3枚目が覆い終わったら、その上にロゴと同じカラフルでぷっくりした文字を出す。文字は少し大きい状態から縮んで、ポンと止まる
+// 2. 3枚目が覆い終わったら、その上にビットマップフォントの大見出しの文字を出す。文字は少し大きい状態から縮んで、ポンと止まる
 // 3. そのまましばらく見せる
 // 4. 抜ける：層が手前の層から順に、右の画面外へスライドして抜ける（最初はゆっくり、途中で一気に速く）
 //    文字はいちばん手前の層と一緒に抜け、層が抜けたところから次の画面が見えていく
@@ -23,11 +23,11 @@ export class Transition {
       this.view.addChild(g);
     }
     this.label = new PIXI.Container(); // 文字の全体（ここを縮める）
+    this.labelText = typeText('heading', '', { anchorX: 0.5, anchorY: 0.5 });
+    this.label.addChild(this.labelText);
     this.view.addChild(this.label);
     // 演出の間は、下の画面のボタンにクリックが届かないように、画面全体でクリックを受け止める
     this.view.eventMode = 'static';
-    this.ref = measureLetter(renderer, 'E'); // 文字の上と下は「E」でそろえる（ロゴと同じ）
-    this.sizes = {}; // 文字ごとの、色のついている範囲（一度測ったら使い回す）
     this.size = { w: 0, h: 0 };
     this.span = 0; // 層が画面の外から外まで動く距離（px）
     // 'enter'（層が入ってくる）→ 'pop'（文字が縮んで止まる）→ 'hold'（見せる）→ 'exit'（層が抜ける）→ 'idle'
@@ -45,7 +45,8 @@ export class Transition {
   // onCover()：層が画面を覆い終わった直後に呼ぶ（この下に次の画面を用意する）
   // onDone()：層がすべて抜けて、次の画面がすべて見えたときに呼ぶ
   play(text, { onCover = null, onDone = null } = {}) {
-    this.buildLabel(text);
+    this.text = text;
+    this.sizeLabel();
     this.onCover = onCover;
     this.onDone = onDone;
     this.state = 'enter';
@@ -57,30 +58,9 @@ export class Transition {
     this.placeLayers();
   }
 
-  // 文字を1つずつ、ロゴと同じ LogoLetter で並べる
-  buildLabel(text) {
-    const title = THEME.title;
-    const t = THEME.transition;
-    this.label.removeChildren().forEach((c) => c.destroy({ children: true }));
-    let x = 0;
-    let colorIndex = 0;
-    for (const ch of text) {
-      if (ch === ' ') {
-        x += title.size * t.spaceWidth;
-        continue;
-      }
-      if (!this.sizes[ch]) this.sizes[ch] = measureLetter(this.renderer, ch);
-      const size = this.sizes[ch];
-      const colors = THEME.blocks[t.colors[colorIndex % t.colors.length]];
-      const letter = new LogoLetter(ch, colors, this.ref, size);
-      letter.position.set(x + size.width / 2, 0);
-      letter.rotation = (colorIndex % 2 === 0 ? -1 : 1) * t.tilt;
-      this.label.addChild(letter);
-      x += size.width + title.letterGap;
-      colorIndex++;
-    }
-    this.labelW = x - title.letterGap;
-    this.label.pivot.set(this.labelW / 2, 0);
+  // 文字：大見出しの大きさにし、画面の幅に収まらないときは大見出しの大きさの範囲で縮める
+  sizeLabel() {
+    setType(this.labelText, this.text ?? '', 'heading', this.size.h, this.size.w * THEME.transition.maxWidth);
   }
 
   // 画面の大きさが変わったとき：層の形を描き直す
@@ -101,18 +81,17 @@ export class Transition {
     });
     this.view.hitArea = new PIXI.Rectangle(0, 0, width, height);
     if (this.active) {
+      this.sizeLabel();
       this.placeLayers();
       this.placeLabel(this.label.scale.x / (this.baseScale || 1));
     }
   }
 
-  // 文字を画面の中央に、scale 倍の大きさで置く（画面の幅に収まらないときは縮める）
+  // 文字を画面の中央に、scale 倍の大きさで置く（ポンと止まる動きの倍率）
   placeLabel(scale) {
-    const t = THEME.transition;
-    const { w, h } = this.size;
-    this.baseScale = Math.min(t.textScale, (w * t.maxWidth) / Math.max(1, this.labelW));
-    this.label.scale.set(this.baseScale * scale);
-    this.label.y = h / 2;
+    this.baseScale = 1;
+    this.label.scale.set(scale);
+    this.label.y = this.size.h / 2;
   }
 
   // 各層の位置を、今の段階と経過時間から決める

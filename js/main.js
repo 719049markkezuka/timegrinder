@@ -39,20 +39,23 @@ PIXI.Assets.setPreferences({ preferWorkers: false });
 const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall, CONFIG.nixie.image, CONFIG.nixie.background, CONFIG.buttons.start.image, CONFIG.buttons.next.image];
 await PIXI.Assets.load(imagePaths.map((p) => ({ alias: p, src: p, data: { autoGenerateMipmaps: true } })));
 
-// 太く丸みのある Web フォント（index.html で読み込む M PLUS Rounded 1c）が使えるようになるまで待ってから、PixiJS で文字を描く
-// 日本語の字は使う字だけが読み込まれるので、画面に出す字をまとめて渡す
+// ビットマップフォント（config.js の fonts.bitmap。.fnt と同じフォルダの .png を一緒に読み込む）
+// 小さく縮めて出すので、文字の画像にもミップマップを作ってなめらかにする
+const bitmapFont = await PIXI.Assets.load(CONFIG.fonts.bitmap);
+for (const page of bitmapFont?.pages ?? []) {
+  const source = page.texture?.source;
+  if (source) {
+    source.autoGenerateMipmaps = true;
+    source.updateMipmaps();
+  }
+}
+
+// 小さな文字の Web フォント（index.html で読み込む Cormorant Garamond）が使えるようになるまで待ってから、PixiJS で文字を描く
 // ネットにつながらないときでも始められるよう、待つのは最大 4 秒
-const FONT_SAMPLE = 'ゴールまで何秒？予想実際差点数平均点の速さ見本：コースボールと同じ'
-  + '数字と.で入力Backspaceで1文字消すEnterで送信Rでやり直し後に次ホールスコアカード番から始める単位、／'
-  + 'コースと、ボールの速さを見るゴールまでの時間を予想して入力近いほど高得点（100点満点）'
-  + 'HOLESCORECARDTIMEGUSRTLHOWPYNXBI0123456789.+-|';
 async function loadFonts() {
   if (!document.fonts) return;
-  const f = THEME.font;
-  const wait = Promise.all([
-    document.fonts.load(`${f.weight} 20px "M PLUS Rounded 1c"`, FONT_SAMPLE),
-    document.fonts.load(`${f.heavy} 20px "M PLUS Rounded 1c"`, FONT_SAMPLE),
-  ]).catch(() => {});
+  const t = THEME.type;
+  const wait = document.fonts.load(`${t.labelWeight} ${t.label.max}px ${t.labelFont}`).catch(() => {});
   await Promise.race([wait, new Promise((resolve) => setTimeout(resolve, 4000))]);
 }
 await loadFonts();
@@ -127,8 +130,8 @@ function layout() {
   drawBackground(w, h);
   const areas = hud.layout(w, h);
   course.layout(areas.course, areas.scale);
-  sample.layout(areas.lane, areas.scale);
-  bars.layout(areas.bars);
+  sample.layout(areas.lane, areas.scale, h);
+  bars.layout(areas.bars, h);
   reveal.layout(w, h);
   startScreen.layout(w, h);
   howToPlay.layout(w, h);

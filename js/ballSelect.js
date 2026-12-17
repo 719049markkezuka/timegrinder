@@ -1,7 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { LogoLetter, measureLetter } from './startScreen.js';
-import { ImageButton, imageButtonSize, drawVerticalGradient, makeText } from './gloss.js';
+import { ImageButton, imageButtonSize, drawVerticalGradient, typeText, setType, typeRange } from './gloss.js';
 
 // ボール選択の画面：遊び方の画面の NEXT を押したあとに出す
 // 上に「CHOOSE YOUR BALL」の見出し、中央に5つのボールを横に並べ、いちばん下に NEXT ボタン
@@ -22,12 +21,8 @@ class BallChoice extends PIXI.Container {
     this.image = new PIXI.Sprite(PIXI.Assets.get(info.path));
     this.image.anchor.set(0.5);
     this.float.addChild(this.ring, this.image);
-    this.label = makeText(info.name, t.nameSize, {
-      weight: THEME.font.heavy,
-      stroke: { color: t.nameOutline, width: t.nameOutlineWidth },
-      anchorX: 0.5,
-      anchorY: 0,
-    });
+    this.label = typeText('subheading', info.name, { anchorX: 0.5, anchorY: 0 }); // 名前：中見出し
+    this.nameSize = THEME.type.subheading.max;
     this.addChild(this.float, this.label);
 
     this.hovered = false;
@@ -42,8 +37,8 @@ class BallChoice extends PIXI.Container {
     this.on('pointertap', () => onPick());
   }
 
-  // size：画像の直径（px）
-  setSize(size) {
+  // size：画像の直径（px）、screenH：名前の大きさを決める画面の高さ、maxW：名前の幅の上限
+  setSize(size, screenH, maxW) {
     const t = THEME.ballSelect;
     this.size = size;
     this.image.width = size;
@@ -52,16 +47,18 @@ class BallChoice extends PIXI.Container {
     this.ring.clear()
       .circle(0, 0, r).stroke({ width: t.ringGlowWidth, color: t.ringGlow, alpha: t.ringGlowAlpha })
       .circle(0, 0, r).stroke({ width: t.ringWidth, color: t.ring });
+    setType(this.label, null, 'subheading', screenH, maxW);
+    this.nameSize = typeRange('subheading', screenH).max;
     this.label.position.set(0, size / 2 + t.nameGap);
     // クリックを受け付ける範囲：ボールと名前を含む四角
     const half = size / 2 + t.ringGap + t.ringWidth;
-    this.hitArea = new PIXI.Rectangle(-half, -half, half * 2, half * 2 + t.nameGap + t.nameSize);
+    this.hitArea = new PIXI.Rectangle(-half, -half, half * 2, half * 2 + t.nameGap + this.nameSize);
   }
 
   setSelected(on) {
     this.selected = on;
     this.ring.visible = on;
-    this.label.style.fill = on ? THEME.ballSelect.nameSelected : THEME.ballSelect.nameColor;
+    this.label.tint = on ? 0xffffff : THEME.ballSelect.nameDim; // 選んでいないボールの名前は少し暗く
   }
 
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
@@ -90,7 +87,7 @@ export class BallSelect {
     this.view = new PIXI.Container();
     this.view.visible = false;
     this.background = new PIXI.Graphics();
-    this.heading = this.buildHeading(renderer);
+    this.heading = typeText('heading', THEME.ballSelect.heading, { anchorX: 0.5, anchorY: 0.5 }); // 見出し：大見出し
     this.row = new PIXI.Container();
     this.choices = CONFIG.balls.list.map((info, i) => new BallChoice(info, () => this.select(i)));
     this.row.addChild(...this.choices);
@@ -98,38 +95,6 @@ export class BallSelect {
     this.view.addChild(this.background, this.heading, this.row, this.button);
     const first = CONFIG.balls.list.findIndex((b) => b.id === CONFIG.balls.defaultId);
     this.select(Math.max(0, first));
-  }
-
-  // 見出し：ロゴと同じ、カラフルでぷっくりした文字（js/startScreen.js の LogoLetter）を小さめに
-  buildHeading(renderer) {
-    const t = THEME.ballSelect;
-    const title = THEME.title;
-    const c = new PIXI.Container();
-    const ref = measureLetter(renderer, 'E');
-    const spaceW = title.size * 0.3;
-    let x = 0;
-    let colorIndex = 0;
-    let order = 0;
-    for (const ch of t.heading) {
-      if (ch === ' ') {
-        x += spaceW;
-        continue;
-      }
-      const size = measureLetter(renderer, ch);
-      const colors = THEME.blocks[title.colors[colorIndex % title.colors.length]];
-      colorIndex++;
-      const letter = new LogoLetter(ch, colors, ref, size);
-      letter.position.set(x + size.width / 2, 0);
-      letter.rotation = (order % 2 === 0 ? -1 : 1) * t.headingTilt;
-      c.addChild(letter);
-      x += size.width + title.letterGap;
-      order++;
-    }
-    this.headingW = x - title.letterGap;
-    this.headingH = ref.bottom - ref.top + title.depthOffset;
-    c.pivot.set(this.headingW / 2, 0);
-    c.scale.set(t.headingScale);
-    return c;
   }
 
   // 今選んでいるボール（config.js の balls.list の1つ）
@@ -172,11 +137,11 @@ export class BallSelect {
     const t = THEME.ballSelect;
     drawVerticalGradient(this.background, width, height, THEME.background.top, THEME.background.bottom);
 
-    // 見出し（幅に収まらないときは縮める）
-    const hs = Math.min(t.headingScale, (width * 0.9) / this.headingW);
-    this.heading.scale.set(hs);
-    const headingH = this.headingH * hs;
+    // 見出し（幅に収まらないときは、大見出しの大きさの範囲で縮める）
+    setType(this.heading, null, 'heading', height, width * 0.9);
+    const headingH = typeRange('heading', height).max;
     this.heading.position.set(width / 2, t.margin + headingH / 2);
+    const nameSize = typeRange('subheading', height).max;
 
     // NEXT ボタン：いちばん下
     const buttonH = imageButtonSize(CONFIG.buttons.next).height;
@@ -187,16 +152,16 @@ export class BallSelect {
     const n = this.choices.length;
     const ringPad = (t.ringGap + t.ringWidth + t.ringGlowWidth / 2) * 2;
     const slotW = (width * t.maxWidth) / n; // 1つ分の横の幅の上限
-    const roomH = buttonY - buttonH / 2 - (t.margin + headingH) - t.margin * 2 - t.nameGap - t.nameSize - t.floatPx * 2;
+    const roomH = buttonY - buttonH / 2 - (t.margin + headingH) - t.margin * 2 - t.nameGap - nameSize - t.floatPx * 2;
     const size = Math.max(24, Math.min(t.ballSize, slotW * 0.92 - ringPad - t.ballGap * 0.3, roomH / t.hoverScale - ringPad));
     const gap = Math.min(t.ballGap, Math.max(8, slotW - size - ringPad));
     const step = size + ringPad + gap;
     const top = t.margin + headingH + t.margin;
     const bottom = buttonY - buttonH / 2 - t.margin;
-    const blockH = size + t.nameGap + t.nameSize;
+    const blockH = size + t.nameGap + nameSize;
     const centerY = Math.min(Math.max(height * t.rowY, top + (size * t.hoverScale + ringPad) / 2 + t.floatPx), bottom - blockH + size / 2);
     this.choices.forEach((c, i) => {
-      c.setSize(size);
+      c.setSize(size, height, step - 8);
       c.position.set(width / 2 + (i - (n - 1) / 2) * step, centerY);
     });
   }

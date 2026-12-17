@@ -2,32 +2,73 @@ import { THEME } from './theme.js';
 
 // つやのある立体の見た目を描くための道具（色、角の丸さ、つやの強さは theme.js）
 
-// 文字：太く丸みのある書体。italic と縁取り（stroke）は帯の文字に使う
-export function makeText(value, size, { color = 0xffffff, weight = THEME.font.weight, italic = false, stroke = null, anchorX = 0, anchorY = 0 } = {}) {
-  const style = {
-    fontFamily: THEME.font.family,
-    fontSize: size,
-    fontWeight: weight,
-    fill: color,
-    fontStyle: italic ? 'italic' : 'normal',
-    padding: 6,
-  };
-  if (stroke) style.stroke = { color: stroke.color, width: stroke.width, join: 'round' };
-  const t = new PIXI.Text({ text: value, style });
-  t.anchor.set(anchorX, anchorY);
-  return t;
+// ---- 文字 ----
+// 大きな文字（見出し、ホール番号、数字など）：ビットマップフォント。大文字にして出す
+// 小さな文字（ラベル、案内、説明文）：Web フォント（Cormorant Garamond）。普通の文の書き方で出す
+// 大きさは theme.js の type の4つの段階（display、heading、subheading、label）から、画面の高さに合わせて決める
+
+// kind の段階の大きさ（px）。画面の高さが 1080px のときの値を、比率で縮める
+export function typeRange(kind, screenH) {
+  const t = THEME.type;
+  const r = Math.min(1, screenH / t.baseHeight);
+  return { min: t[kind].min * r, max: t[kind].max * r };
 }
 
-// 帯の文字：太い斜体の白い文字に、青い縁取り
-export function bandText(value, size, color = THEME.band.textColor, anchorX = 0.5, anchorY = 0.5) {
-  return makeText(value, size, {
-    color,
-    weight: THEME.font.heavy,
-    italic: true,
-    stroke: { color: THEME.band.outline, width: THEME.band.outlineWidth },
-    anchorX,
-    anchorY,
+// kind の段階の文字を作る。フォントは theme.js の type.fontFor で決める
+export function typeText(kind, value, options = {}) {
+  return THEME.type.fontFor[kind] === 'bitmap' ? bitmapText(value, options) : labelText(value, options);
+}
+
+// ビットマップフォントの文字。anchorY は、文字の上の端（0）から下の端（1）までの位置でそろえる
+function bitmapText(value, { anchorX = 0, anchorY = 0 } = {}) {
+  const t = THEME.type;
+  const text = new PIXI.BitmapText({ text: String(value).toUpperCase(), style: { fontFamily: t.bitmapFont, fontSize: t.subheading.max } });
+  text.anchor.set(anchorX, t.bitmapGlyphTop + anchorY * (t.bitmapGlyphBottom - t.bitmapGlyphTop));
+  return text;
+}
+
+// Web フォントの文字：真ちゅうの色の縦のグラデーションに、濃い茶色の縁取り
+let labelGradient = null;
+function labelText(value, { anchorX = 0, anchorY = 0 } = {}) {
+  const t = THEME.type;
+  // グラデーションは文字ごとの高さに合わせる（local）。1つ作って使い回す
+  labelGradient ??= new PIXI.FillGradient({
+    type: 'linear',
+    start: { x: 0, y: 0 },
+    end: { x: 0, y: 1 },
+    colorStops: [{ offset: 0, color: t.labelTop }, { offset: 1, color: t.labelBottom }],
+    textureSpace: 'local',
   });
+  const text = new PIXI.Text({
+    text: value,
+    style: {
+      fontFamily: t.labelFont,
+      fontSize: t.label.max,
+      fontWeight: t.labelWeight,
+      fill: labelGradient,
+      stroke: { color: t.labelOutline, width: t.labelOutlineWidth, join: 'round' },
+      padding: 6,
+    },
+  });
+  text.anchor.set(anchorX, anchorY);
+  return text;
+}
+
+// 文字を変えて（value が null のときはそのまま）、kind の段階の大きさにする
+// 幅 maxW に収まらないときは、段階の大きさの範囲（max 〜 min）で小さくする
+// min でも収まらないときだけ、はみ出さないように全体を縮める
+export function setType(text, value, kind, screenH, maxW = Infinity) {
+  if (value !== null && value !== undefined) {
+    const v = text instanceof PIXI.BitmapText ? String(value).toUpperCase() : String(value);
+    if (text.text !== v) text.text = v;
+  }
+  const { min, max } = typeRange(kind, screenH);
+  text.scale.set(1);
+  if (text.style.fontSize !== max) text.style.fontSize = max;
+  if (text.width > maxW) {
+    text.style.fontSize = Math.max(min, (max * maxW) / text.width);
+    if (text.width > maxW) text.scale.set(maxW / text.width);
+  }
 }
 
 // ブロック：上と左を明るく、下と右を暗くして、面の上半分につやを乗せる
@@ -105,8 +146,8 @@ export function drawVerticalGradient(g, w, h, top, bottom, steps = 48) {
 // 上が明るく下が暗い面、太い縁取り、下に厚みの影。マウスを乗せると少し大きくなり、押すと少し沈む
 // 大きさと沈み方は update(dtMs) で、ticker の経過時間に合わせて目標に近づける
 export class BlockButton extends PIXI.Container {
-  // kind：theme.js の button.back。onClick：押して離したときに呼ぶ
-  constructor(label, kind, onClick) {
+  // kind：theme.js の button.back。onClick：押して離したときに呼ぶ。screenH：文字の大きさを決める画面の高さ
+  constructor(label, kind, onClick, screenH = THEME.type.baseHeight) {
     super();
     const t = THEME.button;
     this.kind = kind;
@@ -114,13 +155,8 @@ export class BlockButton extends PIXI.Container {
     this.depthG = new PIXI.Graphics(); // 下の厚みの影（動かない）
     this.top = new PIXI.Container(); // 面と文字（押すと沈む）
     this.faceG = new PIXI.Graphics();
-    this.text = makeText(label, kind.textSize, {
-      color: 0xffffff,
-      weight: THEME.font.heavy,
-      stroke: { color: t.textOutline, width: t.textOutlineWidth },
-      anchorX: 0.5,
-      anchorY: 0.5,
-    });
+    this.text = typeText('subheading', label, { anchorX: 0.5, anchorY: 0.5 });
+    setType(this.text, null, 'subheading', screenH, kind.width - 24);
     this.top.addChild(this.faceG, this.text);
     this.addChild(this.depthG, this.top);
     this.draw();
