@@ -171,14 +171,13 @@ export const THEME = {
     nextMargin: 10, // NEXT ボタンと画面の下の端のすき間の最小（px）
   },
 
-  // ホールが切り替わるときの演出（js/transition.js）：斜めの青い層と、ビットマップフォントの大見出しの文字
+  // ホールが切り替わるときの演出（js/transition.js）：濃い緑の背景、3枚の緑の歯車、歯車のビットマップフォントの文字
   transition: {
-    layerColors: [0x1d3a9a, 0x2c62d8, 0x4d8ff4], // 層の色。奥から、濃い青、青、明るい青
-    slantDeg: 20, // 層の辺の傾き（度）
-    edgeColor: 0xbfdcff, // 層の進む方向の端の、少し明るい細い線
-    edgeWidth: 4, // その線の太さ（px）
-    edgeAlpha: 0.85,
-    maxWidth: 0.86, // 文字の幅の上限（画面の幅に対する割合）
+    background: 0x1e3a2b, // 背景：いちばん濃い緑
+    gearColors: [0x548a69, 0x3d6e54, 0x2b5240], // 歯車1（明るめの緑）、歯車2（中くらいの緑）、歯車3（濃い緑）
+    textSize: 160, // 「HOLE 3」の文字の大きさ（px。フォントを変える前と同じ：ロゴの文字 128px × 1.25）
+    textX: 0.07, // 文字の左の端の位置（画面の幅に対する割合）
+    textGap: 0.03, // 文字と歯車1のすき間の最小（画面の幅に対する割合）。収まらないときは文字を縮める
   },
 
   // スタート画面（js/startScreen.js）：壁が割れて、画像のロゴと画像の START ボタンが出る
