@@ -2,13 +2,16 @@ import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
 import { ImageButton, imageButtonSize, drawVerticalGradient } from './gloss.js';
 
-// スタート画面：石の壁が割れて開き、画像のロゴと START ボタンが出てくる
+// スタート画面：石の壁が割れて開き、閉じた時計が開いてロゴが現れ、START ボタンが出てくる
 // 1. 壁：画面全体を石の壁で覆う。「ガン」と揺れて、真ん中に横のギザギザのひびが入る
 // 2. 壁が割れて開く：ひびを境に上半分と下半分に割れ、「ガ、ガ、ガ」と3回に分けて上下に開く（かけらと砂ぼこりが飛ぶ）
-// 3. ロゴ：少し大きい状態から一気に縮んで止まり、強く揺れて衝撃の輪が広がる。そのあとゆっくりふわふわ動く
-// 4. START ボタン：小さい状態から弾むように出てきて、まわりに柔らかい光が広がる。押せるのは出たあとから
+// 3. 時計が開いてロゴが現れる（全体で約3秒。applyClosed、applyOpening、applyLogo）
+//    閉じた時計がフェードイン → 時計回りに2回カクッと回る（ガチャン、ガチャン）
+//    → 上半分は時計回り、下半分は反時計回りにカクカク回りながら上下に離れて消え、下からロゴの時計が現れる（ガガガ）
+//    → ロゴの時計が少し大きくなって戻り、強く揺れ、真鍮色の光が左から右へ走る（ガチャン）。そのあとゆっくりふわふわ動く
+// 4. START ボタン：フェードインして、まわりに柔らかい光が広がる。押せるのは出たあとから
 // 途中でクリックかキーを押すと、最後の状態まで飛ばす
-// 画像（config.js の startScreen.logo、wall）は main.js で Assets.load しておく
+// 画像（config.js の startScreen.clock、wall）は main.js で Assets.load しておく
 // 時刻はすべて ticker の経過時間（deltaMS）の合計で数える
 
 // 決まった順の乱数（同じ seed なら毎回同じ値）。ひびの形と、かけらの飛び方に使う
@@ -35,17 +38,30 @@ function makeTimeline() {
     t += c.openStepMs[i] + (c.openPauseMs[i] ?? 0);
   }
   const openEnd = steps[steps.length - 1].end;
-  const logoStart = openEnd;
-  const logoLand = logoStart + c.logoPopMs;
-  const buttonStart = logoStart + c.logoMs;
-  const buttonEnd = buttonStart + c.buttonMs;
+  const clock = clockTimes(openEnd);
+  const buttonStart = clock.landEnd;
+  const buttonEnd = buttonStart + THEME.startScreen.clock.buttonFadeMs;
   // 画面の揺れ：時刻、強さ、長さ
+  const k = THEME.startScreen.clock;
   const shakes = [
     { at: c.crackAtMs, ...c.impactShake },
     ...steps.map((s) => ({ at: s.start, ...c.stepShake })),
-    { at: logoLand, ...c.logoShake },
+    ...clock.clicks.map((at) => ({ at: at + k.clickTurnMs, ...k.clickShake })), // ガチャン、ガチャン：止まる瞬間
+    { at: clock.openEnd, ...k.landShake }, // ガチャン：上下の半分が消えきった瞬間
   ];
-  return { steps, openEnd, logoStart, logoLand, buttonStart, buttonEnd, shakes };
+  return { steps, openEnd, clock, buttonStart, buttonEnd, shakes };
+}
+
+// 時計が開く演出の各段階の時刻（start：演出の始まり）
+function clockTimes(start) {
+  const k = THEME.startScreen.clock;
+  const clickStart = start + k.fadeInMs;
+  const clicks = [];
+  for (let i = 0; i < k.clickCount; i++) clicks.push(clickStart + i * k.clickMs);
+  const openStart = clickStart + k.clickCount * k.clickMs;
+  const openEnd = openStart + k.openMs;
+  const landEnd = openEnd + k.landMs;
+  return { start, clicks, openStart, openEnd, landEnd };
 }
 
 export class StartScreen {
@@ -57,9 +73,7 @@ export class StartScreen {
     this.wallLayer = new PIXI.Container();
     this.crack = new PIXI.Graphics(); // 割れる前のひびの線
     this.particleLayer = new PIXI.Container();
-    this.ring = new PIXI.Graphics(); // ロゴのまわりの衝撃の輪
-    this.logo = new PIXI.Sprite(PIXI.Assets.get(CONFIG.startScreen.logo));
-    this.logo.anchor.set(0.5);
+    this.clock = this.buildClock(); // 時計が開いてロゴが現れる演出
     this.glow = new PIXI.Graphics(); // ボタンのまわりの柔らかい光
     const glowBlur = new PIXI.BlurFilter({ strength: THEME.startScreen.glowBlur });
     glowBlur.padding = THEME.startScreen.glowBlur * 6; // ぼかしが四角く切れないように、まわりに余白をとる
@@ -67,7 +81,7 @@ export class StartScreen {
     this.buttonWrap = new PIXI.Container(); // ボタンが出てくるときの大きさ（ボタン自身の大きさはマウスを乗せたときに使う）
     this.button = new ImageButton(CONFIG.buttons.start, onStart);
     this.buttonWrap.addChild(this.button);
-    this.stage.addChild(this.ring, this.logo, this.glow, this.buttonWrap, this.wallLayer, this.particleLayer);
+    this.stage.addChild(this.clock, this.glow, this.buttonWrap, this.wallLayer, this.particleLayer);
     this.view.addChild(this.background, this.stage);
 
     // 途中でクリックしたら、最後の状態まで飛ばす
@@ -127,10 +141,11 @@ export class StartScreen {
     this.size = { w: width, h: height };
     drawVerticalGradient(this.background, width, height, t.background.top, t.background.bottom);
     this.view.hitArea = new PIXI.Rectangle(0, 0, width, height);
-    const tex = this.logo.texture;
+    const tex = this.clockParts.open.texture;
     this.logoBase = Math.min((height * t.logoHeight) / tex.height, (width * t.logoMaxWidth) / tex.width);
     this.logoY = height * t.logoY;
-    this.logo.x = width / 2;
+    this.clock.scale.set(this.logoBase);
+    this.clock.x = width / 2;
     this.buttonWrap.position.set(width / 2, height * t.buttonY);
     this.glow.position.set(width / 2, height * t.buttonY);
     const b = imageButtonSize(CONFIG.buttons.start);
@@ -319,7 +334,7 @@ export class StartScreen {
     }
     const t = THEME.startScreen;
     const c = CONFIG.startScreen;
-    const m = Math.max(c.impactShake.px, c.logoShake.px, c.stepShake.px) + 4; // 揺れても端が見えないように、少し大きく敷く
+    const m = Math.max(c.impactShake.px, c.stepShake.px) + 4; // 揺れても端が見えないように、少し大きく敷く
     const tex = PIXI.Assets.get(c.wall);
 
     // 壁の画像の横の目地を、画面の真ん中の高さに合わせる。上下と左右がすき間なく覆われる大きさにする
@@ -531,10 +546,115 @@ export class StartScreen {
     }
   }
 
-  // 画面の揺れ（px）：揺れの出来事ごとに、だんだん弱くなる
+  // ---- 時計が開いてロゴが現れる演出 ----
+
+  // 時計の部品：いちばん下にロゴの時計、その上に閉じた時計の上半分と下半分、ロゴの上を走る光
+  // どれも画像の中心（時計の中心）を原点にして重ねるので、回転の中心は時計の中心になる
+  buildClock() {
+    const k = THEME.startScreen.clock;
+    const paths = CONFIG.startScreen.clock;
+    const clock = new PIXI.Container();
+    const sprite = (path) => {
+      const sp = new PIXI.Sprite(PIXI.Assets.get(path));
+      sp.anchor.set(0.5);
+      return sp;
+    };
+    const open = sprite(paths.open);
+    // 光：ロゴの時計の形でくり抜いた（マスク）、ぼかした斜めの帯を、加算合成で左から右へ動かす
+    const shineMask = sprite(paths.open);
+    const shine = new PIXI.Graphics();
+    const size = open.texture.width;
+    shine.rect(-size * k.sweepWidth / 2, -size, size * k.sweepWidth, size * 2).fill(k.sweepColor);
+    shine.rotation = 0.35;
+    const blur = new PIXI.BlurFilter({ strength: k.sweepBlur });
+    blur.padding = k.sweepBlur * 4;
+    shine.filters = [blur];
+    shine.blendMode = 'add';
+    const shineWrap = new PIXI.Container();
+    shineWrap.addChild(shine);
+    shineWrap.mask = shineMask;
+    // 閉じた時計：上半分と下半分。ガチャン、ガチャンと回るのはこの Container ごと（ロゴの時計はまっすぐのまま）
+    const closed = new PIXI.Container();
+    const top = sprite(paths.top);
+    const bottom = sprite(paths.bottom);
+    closed.addChild(top, bottom);
+    clock.addChild(open, shineMask, shineWrap, closed);
+    this.clockParts = { open, shine, shineWrap, closed, top, bottom, size };
+    return clock;
+  }
+
+  // 1〜2. 閉じた時計：フェードインして、時計回りに2回カクッと回る（素早く回って、ぴたっと止まり、少しだけ戻る）
+  applyClosed(ms) {
+    const k = THEME.startScreen.clock;
+    const tc = this.timeline.clock;
+    const { closed } = this.clockParts;
+    closed.alpha = Math.min(1, Math.max(0, (ms - tc.start) / k.fadeInMs));
+    let deg = 0;
+    for (const at of tc.clicks) {
+      const t = ms - at;
+      if (t <= 0) continue;
+      if (t < k.clickTurnMs) {
+        deg += k.clickDeg * (t / k.clickTurnMs) ** 2; // だんだん速く回って、ぴたっと止まる
+      } else {
+        const b = Math.min(1, (t - k.clickTurnMs) / k.clickBackMs);
+        deg += k.clickDeg - k.clickBackDeg * Math.sin((b * Math.PI) / 2); // 少しだけ戻る
+      }
+    }
+    closed.rotation = (deg * Math.PI) / 180;
+  }
+
+  // 3. ガガガ：上半分は時計回り、下半分は反時計回りに、小刻みにカクカク回りながら上下に離れ、フェードアウトする
+  //    離れはじめたら、下からロゴの時計が見えてくる
+  applyOpening(ms) {
+    const k = THEME.startScreen.clock;
+    const tc = this.timeline.clock;
+    const { open, top, bottom, closed, size } = this.clockParts;
+    const p = Math.min(1, Math.max(0, (ms - tc.openStart) / k.openMs));
+    // カクカク：openSteps 回に分け、1回ごとに素早く動いて止まる
+    const n = k.openSteps;
+    const i = Math.min(n - 1, Math.floor(p * n));
+    const f = p * n - i;
+    const q = p >= 1 ? 1 : (i + Math.min(1, f / k.openStepMove)) / n;
+    const rad = (k.openDeg * q * Math.PI) / 180;
+    const half = (size * k.openDistance * q) / 2;
+    top.rotation = rad;
+    top.y = -half;
+    bottom.rotation = -rad;
+    bottom.y = half;
+    const fade = Math.min(1, Math.max(0, (q - k.openFadeFrom) / (1 - k.openFadeFrom)));
+    top.alpha = 1 - fade;
+    bottom.alpha = 1 - fade;
+    closed.visible = p < 1;
+    open.visible = ms >= tc.openStart;
+  }
+
+  // 4〜5. ガチャン：ロゴの時計が少し大きくなって戻り、真鍮色の光が左から右へ一度だけ走る。そのあとふわふわ
+  applyLogo(ms) {
+    const k = THEME.startScreen.clock;
+    const tc = this.timeline.clock;
+    const { open, shine, shineWrap, size } = this.clockParts;
+    const lk = (ms - tc.openEnd) / k.landMs;
+    open.scale.set(lk >= 0 && lk < 1 ? 1 + (k.landScale - 1) * Math.sin(Math.PI * lk) : 1);
+    const sk = (ms - tc.openEnd) / k.sweepMs;
+    shineWrap.visible = sk >= 0 && sk < 1;
+    if (shineWrap.visible) {
+      shine.x = -size * 0.7 + size * 1.4 * easeOutCubic(sk);
+      shine.alpha = k.sweepAlpha * Math.sin(Math.PI * sk);
+    }
+    const floatMs = Math.max(0, ms - tc.landEnd);
+    this.clock.y = this.logoY + Math.sin((floatMs / k.floatPeriodMs) * Math.PI * 2) * k.floatPx;
+  }
+
+  // 画面の揺れ（px）：揺れの出来事ごとに、だんだん弱くなる。「ガガガ」の間は、細かい震えを足す
   shakeAt(ms) {
     let x = 0;
     let y = 0;
+    const tc = this.timeline.clock;
+    if (ms >= tc.openStart && ms < tc.openEnd) {
+      const a = THEME.startScreen.clock.openTremblePx;
+      x += a * Math.sin(ms * 0.9) * Math.cos(ms * 0.37);
+      y += a * Math.cos(ms * 0.83 + 1.1) * Math.sin(ms * 0.29);
+    }
     for (const s of this.timeline.shakes) {
       const k = (ms - s.at) / s.ms;
       if (k < 0 || k >= 1) continue;
@@ -580,34 +700,18 @@ export class StartScreen {
       }
     }
 
-    // ロゴ：少し大きい状態から一気に縮んで止まる。そのあとふわふわ
-    this.logo.visible = ms >= tl.logoStart;
-    if (this.logo.visible) {
-      const k = Math.min(1, (ms - tl.logoStart) / c.logoPopMs);
-      const s = c.logoScaleFrom + (1 - c.logoScaleFrom) * k * k;
-      this.logo.scale.set(this.logoBase * s);
-      this.logo.alpha = Math.min(1, k * 3);
-      const floatMs = Math.max(0, ms - tl.logoLand);
-      this.logo.y = this.logoY + Math.sin((floatMs / c.floatPeriodMs) * Math.PI * 2) * c.floatPx;
+    // 時計が開いてロゴが現れる
+    this.clock.visible = ms >= tl.clock.start;
+    if (this.clock.visible) {
+      this.applyClosed(ms);
+      this.applyOpening(ms);
+      this.applyLogo(ms);
     }
 
-    // 衝撃の輪：ロゴが止まった瞬間から広がって消える
-    const rk = (ms - tl.logoLand) / c.ringMs;
-    this.ring.clear();
-    if (rk >= 0 && rk < 1) {
-      const logoH = this.logo.texture.height * this.logoBase;
-      const r = logoH * (t.ringFrom + (t.ringTo - t.ringFrom) * easeOutCubic(rk));
-      this.ring.circle(w / 2, this.logoY, r).stroke({ width: t.ringWidth * (1 - rk * 0.7), color: t.ringColor, alpha: (1 - rk) * 0.9 });
-      this.ring.circle(w / 2, this.logoY, r * 0.94).stroke({ width: t.ringWidth * 2.2 * (1 - rk), color: t.ringColor, alpha: (1 - rk) * 0.25 });
-    }
-
-    // START ボタン：小さい状態から、少し大きくなりすぎてから戻る（弾むように）。押せるのは出たあとから
-    const bk = (ms - tl.buttonStart) / c.buttonMs;
+    // START ボタン：フェードインする。押せるのは出たあとから
+    const bk = (ms - tl.buttonStart) / THEME.startScreen.clock.buttonFadeMs;
     this.buttonWrap.visible = bk >= 0;
-    if (bk >= 0) {
-      const s = bk >= 1 ? 1 : 1 - Math.exp(-5 * bk) * Math.cos(2.5 * Math.PI * bk);
-      this.buttonWrap.scale.set(Math.max(0.001, s));
-    }
+    this.buttonWrap.alpha = Math.min(1, Math.max(0, bk));
     this.button.eventMode = this.ready ? 'static' : 'none';
 
     // ボタンのまわりの柔らかい光：ふわっと広がって消える
