@@ -104,13 +104,10 @@ export const THEME = {
   },
 
   // 盤面の下の帯（入力、答え合わせ、結果）
+  // 枠は config.js の ui.panel の画像（NineSliceSprite）。画像全体を帯の高さに合わせて縮小してから、横幅を合わせる
   band: {
-    fill: 0x6676b0,
-    alpha: 0.55,
-    rim: 0x8c9ad0,
-    rimAlpha: 0.7,
-    radius: 14,
-    heightPx: 150,
+    radius: 14, // 遊び方の画面で、Enter を押したときに帯を光らせる形の角の丸さ
+    heightPx: 200, // 帯の高さ（px）。枠の飾りの内側に、予想・実際・差の数字と2本のバーが収まる高さ
     cursorBlinkMs: 500, // 入力のカーソルが点いている（消えている）時間（ミリ秒）
     cursorWidth: 4, // 入力のカーソルの太さ（px）
     cursorColor: 0xf3d48a,
@@ -119,12 +116,9 @@ export const THEME = {
 
   // 答え合わせのバー
   bars: {
-    predicted: { face: 0x3ec4ea, light: 0x9beafb, dark: 0x1e8db6 }, // 予想：水色
-    actual: { face: 0xe0403e, light: 0xff8577, dark: 0xa42329 }, // 実際：赤
-    track: 0x1f2a55, // バーの溝
-    height: 20, // バーの太さ（px）
-    gap: 12, // バーとバーのすき間（px）
-    radius: 10, // 角の丸さ（px）
+    track: 0x0f1a14, // バーの画像の管の、まだ伸びていない部分の暗い溝
+    trackAlpha: 0.55,
+    gap: 6, // バーとバーのすき間（px）
     nameWidth: 92, // 左のラベルの幅（px）
     valueWidth: 130, // 右の秒数の幅（px）
     tick: 0x8c9ad0, // 時間の目盛りの色
@@ -294,8 +288,9 @@ export const THEME = {
   },
 
   // 速さの見本の盤面
+  // 枠は config.js の ui.gauge の画像。目盛りは画像に印刷されたもの（飾り）
   sample: {
-    tick: 0x56679e, // 目盛りの色
+    gaugeHeight: 100, // 枠の画像の高さ（px）
   },
 
   // 盤面どうしのすき間（px）
