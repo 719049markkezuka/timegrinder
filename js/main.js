@@ -12,6 +12,7 @@ import { BallSelect } from './ballSelect.js';
 import { trailTexture } from './trail.js';
 import { coverSprite } from './gloss.js';
 import { Transition } from './transition.js';
+import { ResultScreen } from './resultScreen.js';
 import { THEME } from './theme.js';
 
 // ゴールまでの時間予想ゲーム
@@ -37,7 +38,7 @@ app.ticker.minFPS = 0;
 // 小さく縮めて出すので、ミップマップを作ってなめらかにする
 // 5枚の小さな画像なので、Worker を使わずにふつうに読み込む（Worker での読み込みが終わらない環境があったため）
 PIXI.Assets.setPreferences({ preferWorkers: false });
-const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), ...Object.values(CONFIG.startScreen.clock), CONFIG.startScreen.wall, CONFIG.nixie.image, CONFIG.nixie.background, CONFIG.buttons.start.image, CONFIG.buttons.next.image, CONFIG.gameBackground, ...Object.values(CONFIG.blocks.color), ...CONFIG.blocks.floor, CONFIG.ui.panel.image, CONFIG.ui.gauge.image, CONFIG.ui.averageSign, CONFIG.ui.bars.guess, CONFIG.ui.bars.actual];
+const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), ...Object.values(CONFIG.startScreen.clock), CONFIG.startScreen.wall, CONFIG.nixie.image, CONFIG.nixie.background, CONFIG.buttons.start.image, CONFIG.buttons.next.image, CONFIG.gameBackground, ...Object.values(CONFIG.blocks.color), ...CONFIG.blocks.floor, CONFIG.ui.panel.image, CONFIG.ui.gauge.image, CONFIG.ui.averageSign, CONFIG.ui.bars.guess, CONFIG.ui.bars.actual, ...CONFIG.rank.tiers.flatMap((t) => [t.watch, t.plate])];
 await PIXI.Assets.load(imagePaths.map((p) => ({ alias: p, src: p, data: { autoGenerateMipmaps: true } })));
 
 // ビットマップフォント（config.js の fonts.bitmap。.fnt と同じフォルダの .png を一緒に読み込む）
@@ -72,7 +73,10 @@ const hud = new Hud();
 const reveal = new ScoreReveal(app.renderer, () => goNext()); // 点数の演出と NEXT ボタン（フォントの読み込みのあとに作る）
 app.stage.addChild(background, course.view, ball.view, arrow, sample.view, hud.view, bars.view);
 app.stage.addChild(reveal.view); // 点数の演出
-app.stage.addChild(hud.scorecard); // スコアカード
+const resultScreen = new ResultScreen(() => {
+  if (phase === 'scorecard') showTitle();
+}); // 9ホールのまとめの画面（平均点と称号。TITLE ボタンでスタート画面へ）
+app.stage.addChild(resultScreen.view);
 const startScreen = new StartScreen(app.renderer, () => showHowTo()); // スタート画面（壁が割れて、ロゴと START ボタンが出る）
 const howToPlay = new HowToPlay(app.renderer, () => showBallSelect()); // 遊び方の画面（見本のアニメーションと NEXT ボタン）
 const ballSelect = new BallSelect(app.renderer, () => startGame()); // ボール選択の画面（5つのボールと NEXT ボタン）
@@ -130,6 +134,7 @@ function layout() {
   howToPlay.layout(w, h);
   ballSelect.layout(w, h);
   transition.layout(w, h);
+  resultScreen.layout(w, h);
 }
 
 // 今のホールを、予想の入力から始める
@@ -148,7 +153,7 @@ function startHole() {
   introMsLeft = CONFIG.course.holeIntroMs;
   arrowMs = 0;
   reveal.hide();
-  hud.hideScorecard();
+  resultScreen.hide();
   hud.setHole(score.holeNumber);
   hud.setAverage(score.average);
   hud.showIntro(score.holeNumber);
@@ -186,7 +191,7 @@ function finishHole() {
 function showTitle() {
   phase = 'title';
   reveal.hide();
-  hud.hideScorecard();
+  resultScreen.hide();
   howToPlay.hide();
   ballSelect.hide();
   startScreen.show();
@@ -211,6 +216,7 @@ function playTransition(text, prepare, nextPhase) {
     onDone: () => {
       phase = nextPhase;
       if (nextPhase === 'input') hud.releaseBump(); // 平均点が更新されていたら、看板を一度大きく揺らす
+      if (nextPhase === 'scorecard') resultScreen.start(); // まとめの画面の演出を始める
     },
   });
 }
@@ -233,9 +239,6 @@ function startGame() {
     startHole();
   }, 'input');
 }
-hud.onTitle = () => {
-  if (phase === 'scorecard') showTitle();
-};
 
 // 点数の画面の NEXT：次のホールの番号を出して次のホールへ。9番ホールのあとは「RESULT」を出してまとめの画面へ
 function goNext() {
@@ -243,7 +246,7 @@ function goNext() {
   if (score.isLastHole) {
     playTransition('RESULT', () => {
       reveal.hide();
-      hud.showScorecard(score);
+      resultScreen.show(score); // 窓が暗い状態で用意しておき、切り替えの演出が抜けてから演出を始める
     }, 'scorecard');
     return;
   }
@@ -275,6 +278,12 @@ window.addEventListener('keydown', (e) => {
   if (phase === 'after' && (e.key === 'Enter' || e.code === 'Space')) {
     e.preventDefault();
     if (!e.repeat) goNext();
+    return;
+  }
+  // まとめの画面の演出の途中：どのキーでも、最後の状態まで飛ばす
+  if (phase === 'scorecard' && resultScreen.playing) {
+    e.preventDefault();
+    if (!e.repeat) resultScreen.skip();
     return;
   }
   // スタート画面、遊び方の画面、ボール選択の画面：Enter か Space で次へ。ボール選択の画面では左右キーで選ぶ
@@ -403,6 +412,7 @@ app.ticker.add((ticker) => {
   howToPlay.update(dtMs);
   ballSelect.update(dtMs);
   hud.update(dtMs);
+  resultScreen.update(dtMs);
 
   // 切り替えの演出（いちばん最後に進める）
   transition.update(dtMs);

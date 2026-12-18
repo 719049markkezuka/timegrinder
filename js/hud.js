@@ -1,10 +1,10 @@
 import { CONFIG } from './config.js';
 import { Score } from './score.js';
 import { THEME } from './theme.js';
-import { typeText, setType, typeRange, drawBoard, BlockButton } from './gloss.js';
+import { typeText, setType, typeRange } from './gloss.js';
 
 // 画面の配置（上の表示 → コースの盤面 → 帯 → 速さの見本の盤面）と、
-// 上の表示（ホール番号と平均点のバッジ）、盤面の下の帯（入力、答え合わせ、予想・実際・差）、スコアカード
+// 上の表示（ホール番号と平均点の看板）、盤面の下の帯（入力、答え合わせ、予想・実際・差）
 // 文字のフォントは、大きさの段階ごとに theme.js の type.fontFor で決める（js/gloss.js の typeText）
 
 const HINT = 'Type the time with numbers and "."  ·  Backspace to delete  ·  Enter to submit  ·  R to retry';
@@ -73,16 +73,9 @@ export class Hud {
     this.view.addChild(this.band, this.mainText, this.inputRow, this.hintText, this.summary);
     this.inputKey = null;
 
-    // スコアカード
-    this.scorecard = new PIXI.Container();
-    this.scorecard.visible = false;
-    this.view.addChild(this.scorecard);
-
     this.areas = null;
     this.screenH = THEME.type.baseHeight;
     this.mode = 'intro';
-    this.onTitle = null; // スコアカードの TITLE ボタンを押したときに呼ぶ
-    this.titleButton = null;
   }
 
   // 画面を上から順に分ける。コースの単位 → px の倍率（scale）は、盤面がすべて収まる大きさにする
@@ -164,7 +157,6 @@ export class Hud {
     if (this.mode === 'input') this.placeInput();
     if (this.pairs) layoutPairs(this.summary, this.pairs, height, inner.w);
 
-    if (this.scorecard.visible && this.lastScore) this.showScorecard(this.lastScore);
     return this.areas;
   }
 
@@ -270,104 +262,8 @@ export class Hud {
     this.hintText.visible = false;
   }
 
-  // ---- スコアカード ----
-
-  // 9ホールの予想、実際、差、点数の表と、平均点
-  showScorecard(score) {
-    this.lastScore = score;
-    const sc = this.scorecard;
-    sc.removeChildren().forEach((c) => c.destroy({ children: true }));
-    const t = THEME.card;
-    const { w: sw, h: sh } = this.areas.screen;
-    const size = (kind) => typeRange(kind, sh).max;
-    const headers = ['HOLE', 'GUESS', 'ACTUAL', 'DIFFERENCE', 'SCORE'];
-    const widths = [1, 1.5, 1.5, 1.5, 1.7];
-    const rows = score.results.length + 1;
-    const cardW = t.width;
-    const titleH = size('heading') + 24;
-    const tableY = t.padding + titleH;
-    const avgY = tableY + t.rowHeight * rows + 24;
-    const back = THEME.button.back;
-    const buttonY = avgY + size('display') + 24;
-    const cardH = buttonY + back.height + THEME.button.depthPx + 16 + size('label') + t.padding;
-
-    // 後ろを暗くして、真ん中に盤面
-    const g = new PIXI.Graphics();
-    g.rect(0, 0, sw, sh).fill({ color: THEME.board.shadow, alpha: 0.55 });
-    sc.addChild(g);
-    const card = new PIXI.Container();
-    sc.addChild(card);
-    const cg = new PIXI.Graphics();
-    drawBoard(cg, 0, 0, cardW, cardH);
-    card.addChild(cg);
-
-    const title = typeText('heading', 'SCORECARD', { anchorX: 0.5, anchorY: 0 });
-    setType(title, null, 'heading', sh, cardW - t.padding * 2);
-    title.position.set(cardW / 2, t.padding);
-    card.addChild(title);
-
-    const unitW = (cardW - t.padding * 2) / widths.reduce((a, b) => a + b, 0);
-    const colX = [];
-    widths.reduce((acc, w, i) => { colX[i] = t.padding + acc * unitW; return acc + w; }, 0);
-    // 見出しの行はラベル（Web フォント）、数字の行はビットマップフォント
-    const cell = (value, col, row) => {
-      const c = typeText(row === 0 ? 'label' : 'subheading', value, { anchorX: 1, anchorY: 0.5 });
-      setType(c, null, row === 0 ? 'label' : 'subheading', sh, widths[col] * unitW - 12);
-      c.position.set(colX[col] + widths[col] * unitW - 8, tableY + row * t.rowHeight + t.rowHeight / 2);
-      card.addChild(c);
-    };
-    // 行のしま模様
-    for (let row = 1; row < rows; row += 2) {
-      cg.roundRect(t.padding - 6, tableY + row * t.rowHeight, cardW - t.padding * 2 + 12, t.rowHeight, 8).fill({ color: THEME.board.grid, alpha: 0.6 });
-    }
-    headers.forEach((h, col) => cell(h, col, 0));
-    score.results.forEach((r, i) => {
-      const row = i + 1;
-      cell(String(i + 1), 0, row);
-      cell(r ? Score.format(r.predicted) : '-', 1, row);
-      cell(r ? Score.format(r.actual) : '-', 2, row);
-      cell(r ? Score.formatDiff(r.diff) : '-', 3, row);
-      cell(r ? Score.format(r.points) : '-', 4, row);
-    });
-
-    // 9ホールの平均点：ラベルと、特大の数字
-    const avg = score.average;
-    const avgRow = new PIXI.Container();
-    const avgLabel = typeText('label', 'AVERAGE OF 9 HOLES', { anchorY: 0.5 });
-    setType(avgLabel, null, 'label', sh);
-    const avgValue = typeText('display', avg === null ? '--' : Score.format(avg), { anchorY: 0.5 });
-    setType(avgValue, null, 'display', sh, cardW - t.padding * 2 - avgLabel.width - 20);
-    avgValue.x = avgLabel.width + 20;
-    avgRow.addChild(avgLabel, avgValue);
-    avgRow.position.set(cardW / 2 - (avgValue.x + avgValue.width) / 2, avgY + size('display') / 2);
-    card.addChild(avgRow);
-
-    const foot = typeText('label', 'Times are in seconds (guess, actual, difference)  ·  Press R to start again from hole 1', { anchorX: 0.5, anchorY: 1 });
-    setType(foot, null, 'label', sh, cardW - t.padding * 2);
-    foot.position.set(cardW / 2, cardH - t.padding / 2);
-    card.addChild(foot);
-
-    // TITLE ボタン：押したらスタート画面に戻る
-    this.titleButton = new BlockButton('TITLE', back, () => {
-      if (this.onTitle) this.onTitle();
-    }, sh);
-    this.titleButton.position.set(cardW / 2, buttonY + (back.height + THEME.button.depthPx) / 2);
-    card.addChild(this.titleButton);
-
-    // 画面に収まるように縮めて、真ん中に置く
-    const s = Math.min(1, (sw - 40) / cardW, (sh - 40) / cardH);
-    card.scale.set(s);
-    card.position.set(sw / 2 - (cardW * s) / 2, sh / 2 - (cardH * s) / 2);
-    sc.visible = true;
-  }
-
-  hideScorecard() {
-    this.scorecard.visible = false;
-  }
-
-  // 毎フレーム呼ぶ。dtMs は ticker.deltaMS（スコアカードのボタンの動き）
+  // 毎フレーム呼ぶ。dtMs は ticker.deltaMS
   update(dtMs) {
-    if (this.scorecard.visible && this.titleButton) this.titleButton.update(dtMs);
     // 看板の揺れ：いつもはゆっくり小さく左右に揺れ、平均点が更新されたときだけ一度大きく揺れて、元の揺れに戻る
     const sg = THEME.averageSign;
     this.swingMs = (this.swingMs + dtMs) % sg.swingPeriodMs;

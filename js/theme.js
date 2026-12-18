@@ -372,6 +372,77 @@ export const THEME = {
     labelOutlineWidth: 4,
   },
 
-  // スコアカードの盤面
-  card: { width: 760, rowHeight: 46, padding: 26 },
+  // 9ホールのまとめの画面（js/resultScreen.js）：上からランプ時計の平均点、称号の名前、称号の懐中時計
+  result: {
+    dim: 0x000000, // 背景の画像の上に重ねて暗くする色
+    dimAlpha: 0.35,
+    margin: 0.035, // 画面の上と下のすき間（画面の高さに対する割合）
+    gap: 0.018, // ランプ時計と称号の名前のすき間（画面の高さに対する割合）
+    titleMargin: 24, // TITLE ボタンと画面の右下の端のすき間（px）
+    // 1. ランプ時計：真鍮の枠（上の中央が少し丸く盛り上がる）に、縦長の窓を5つ（百の位〜小数第2位）。3つ目と4つ目の間に小数点
+    lamp: {
+      height: 0.2, // 枠全体の高さ（画面の高さに対する割合）
+      maxWidth: 0.6, // 枠全体の幅の上限（画面の幅に対する割合）
+      windowW: 0.62, // 窓の幅（窓の高さに対する割合。以下も窓の高さに対する割合）
+      windowGap: 0.16, // 窓どうしのすき間
+      pointGap: 0.34, // 3つ目と4つ目の窓のすき間（小数点が入る）
+      pad: 0.22, // 枠のふちの太さ
+      bump: 0.3, // 上の中央の盛り上がりの高さ
+      bumpWidth: 0.3, // 盛り上がりの幅（枠の幅に対する割合）
+      radius: 0.14, // 枠の角の丸さ
+      windowRadius: 0.1, // 窓の角の丸さ
+      brass: 0xb08a3e, // 枠の真鍮の色
+      brassLight: 0xe8c877, // 枠の上側のつや、ふちの明るい線
+      brassDark: 0x5c4520, // 枠のふちの暗い線
+      window: 0x120a05, // 暗い窓の色
+      windowRim: 0x3a2a14, // 窓のふち
+      digitH: 0.62, // 数字の高さ（窓の高さに対する割合）
+      coreColor: 0xffc46b, // 数字の芯（明るい黄色がかったオレンジ）
+      coreWidth: 0.045, // 芯の線の太さ（窓の高さに対する割合）
+      glowColor: 0xff6a12, // 数字のまわりの、ぼんやりした光のにじみ
+      glowWidth: 0.13, // にじみの線の太さ（窓の高さに対する割合。これをぼかす）
+      glowBlur: 8,
+      glowAlpha: 0.95,
+      windowGlowAlpha: 0.22, // 灯った窓の内側の、ほんのりしたオレンジの光
+      flashLevel: 1.9, // 止まった瞬間に、パッと明るくなる倍率
+      flashMs: 280, // パッと明るくなってから落ち着くまで（ミリ秒）
+      darkMs: 400, // 窓が暗い状態で見せる時間（ミリ秒）
+      spinDigitsPerSec: 22, // 回っている速さ（1秒に何個の数字が通り過ぎるか）
+      stopIntervalMs: 350, // 1桁が止まるまでの間（ミリ秒）
+      popScale: 1.25, // 止まる瞬間に、桁が大きくなる倍率
+      popMs: 220,
+      spinLevel: 0.75, // 回っている間の光の強さ
+    },
+    // 2. 称号の名前：「RANK :」の文字のあとに、称号の札の画像
+    rank: {
+      height: 0.075, // 段の高さ（画面の高さに対する割合）。札の高さはこれに合わせる
+      gap: 16, // 文字と札のすき間（px）
+      delayMs: 250, // 数字がすべて止まってから出るまで（ミリ秒）
+      popFrom: 1.7, // 出たときの大きさ（この倍率から縮む）
+      popMs: 320,
+      popOvershoot: 1.4, // 止まる直前に、少し小さくなりすぎる強さ
+    },
+    // 3. 称号の懐中時計：鎖の上の端を「RANK」の段のすぐ下に吊る
+    watch: {
+      chainGap: 4, // 「RANK」の段と鎖の上の端のすき間（px）
+      delayMs: 150, // 称号の名前が出てから、下りてくるまで（ミリ秒）
+      dropMs: 650, // 上から下りてくる時間（ミリ秒）
+      dropFrom: 0.5, // 下りてくる距離（画面の高さに対する割合）
+      swingDeg: 14, // 揺れ始めの角度（度）
+      swingPeriodMs: 1500, // 1往復の時間（ミリ秒）
+      swingDecayMs: 900, // 揺れが小さくなる速さ（ミリ秒。小さいほど早く止まる）
+      swingMs: 3200, // 揺れ始めてから止まるまで（ミリ秒）
+      shineMs: 600, // 止まった瞬間に、光がキラッと走る時間（ミリ秒）
+      shineColor: 0xffffff,
+      shineAlpha: 0.7,
+      shineWidth: 0.25, // 光の帯の幅（時計の幅に対する割合）
+      shineBlur: 10,
+      sparkleMs: 2600, // BLACK DIAMOND と DIAMOND のとき、まわりに光の粒を散らす時間（ミリ秒）
+      sparkleCount: 28, // 光の粒の数
+      sparkleColor: 0xffffff,
+      sparkleSize: [3, 8], // 光の粒の大きさ（px）
+      sparkleSpread: 0.75, // 粒を散らす範囲（時計の大きさに対する割合）
+      sparkleTwinkleMs: 700, // 1粒がまたたく周期（ミリ秒）
+    },
+  },
 };

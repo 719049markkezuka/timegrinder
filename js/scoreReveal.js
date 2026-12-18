@@ -37,7 +37,7 @@ const DIGIT_PATHS = {
 };
 
 // 数字1つの形を、線の太さと色を決めて GraphicsContext にする（最初に1回だけ作り、桁を変えるときは差し替える）
-function digitContext(d, height, width, color) {
+export function digitContext(d, height, width, color) {
   const ctx = new PIXI.GraphicsContext();
   // 道すじの座標を、数字の高さ（px）に直して描く（線の太さは px のまま）
   const s = height;
