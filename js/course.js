@@ -1,17 +1,44 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { drawBoard, drawGrid, drawBlock } from './gloss.js';
+import { drawBoard } from './gloss.js';
 
 // コース：9ホール分のデータ（スタート、発射の向きと速さ、障害物、ゴール）、描画、ボールの動きと当たり判定
-// 描画は、角の丸い濃い紺の盤面と、つやのある立体のブロック（js/gloss.js）
+// 描画は、角の丸い濃い紺の盤面に、灰色の床の画像を1マスずつ敷き詰め、障害物のマスに色のブロックの画像を貼る
+// 色は障害物の形で決める（config.js の blocks.shapeColors）。データの color は使わない
 //
 // データの書き方（位置と大きさは「コースの単位」。コースは横 CONFIG.course.width、縦 CONFIG.course.height）
 // - start：{ x, y } ボールのスタートの位置（マス目の中心）
 // - angle：発射の向き（度）。0 = 右、90 = 下、-90 = 上
 // - speed：ボールの速さ（コースの単位/秒）。跳ね返っても速さは変わらない
 // - ブロック：{ c, r, w, h, color } マス目の列 c・行 r から、横 w マス・縦 h マスの長方形
-//   color は theme.js の blocks の名前（cyan, blue, red, yellow）
+//   color は前の見た目の名前の名残（今は使わない。色は形で決める）
 // - goal：{ x, y, r } ゴールの輪。どのホールも、決めた向きに発射すれば必ずここに着くように置いてある
+// 障害物の形（横 cols マス × 縦 rows マスの長方形）から色を決める（config.js の blocks.shapeColors）
+// 同じ形なら、どのホールでも同じ色になる。今のコースの障害物は長方形だけなので、L字と T字の色は使わない
+export function shapeColor(cols, rows) {
+  const t = CONFIG.blocks.shapeColors;
+  if (cols === 1 && rows === 1) return t.single;
+  if (rows === 1) return t.horizontal;
+  if (cols === 1) return t.vertical;
+  if (cols === 2 && rows === 2) return t.square2;
+  const key = `${cols}x${rows}`;
+  if (t.others[key]) return t.others[key];
+  // others にない形：形の大きさから、決まった色を選ぶ
+  return t.otherColors[(cols * 7 + rows * 13) % t.otherColors.length];
+}
+
+// 決まった順の乱数（同じ seed なら毎回同じ値）。床の並びに使う
+function makeRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export const HOLES = [
   // 1番：まっすぐ右のゴールへ。跳ね返りなし
   {
@@ -116,17 +143,26 @@ export const HOLES = [
 export class Course {
   constructor() {
     this.view = new PIXI.Container();
-    this.board = new PIXI.Graphics(); // 盤面とマス目
+    this.board = new PIXI.Graphics(); // 盤面
+    this.floor = new PIXI.Container(); // 灰色の床（1マスずつの画像）
+    this.blockShadow = new PIXI.Graphics(); // 色のブロックの下の、右下にずらした影
+    const bi = THEME.blockImage;
+    const shadowBlur = new PIXI.BlurFilter({ strength: bi.shadowBlur });
+    shadowBlur.padding = bi.shadowBlur * 4;
+    this.blockShadow.filters = [shadowBlur];
+    this.blockShadow.alpha = bi.shadowAlpha;
+    this.blocks = new PIXI.Container(); // 色のブロック（1マスずつの画像）
+    this.blockEdges = new PIXI.Graphics(); // 障害物全体のふち（上と左は明るく、下と右は暗く）
     this.startRing = new PIXI.Graphics(); // スタートの緑の輪（障害物ではない）
     this.startFlash = new PIXI.Graphics(); // 発射の瞬間に、スタートの輪を一瞬明るくする
     this.startFlash.alpha = 0;
     this.startFlashMs = null; // 発射してからの時間（光っていないときは null）
-    this.shapes = new PIXI.Graphics(); // ブロック
     this.goalGlow = new PIXI.Graphics(); // ゴールのにじむ光
     this.goalGlow.filters = [new PIXI.BlurFilter({ strength: THEME.goal.glowBlur })];
     this.goalRing = new PIXI.Graphics(); // ゴールの輪
     this.flashes = new PIXI.Graphics(); // 当たったブロックを一瞬明るくする
-    this.view.addChild(this.board, this.startRing, this.startFlash, this.shapes, this.goalGlow, this.goalRing, this.flashes);
+    // 奥から：盤面 → 床 → ブロックの影 → 色のブロック → ふち → 当たったときの光 → スタートの輪 → ゴールの輪（ボールはさらに手前の別の Container）
+    this.view.addChild(this.board, this.floor, this.blockShadow, this.blocks, this.blockEdges, this.flashes, this.startRing, this.startFlash, this.goalGlow, this.goalRing);
     this.timeMs = 0; // ゴールの光のための経過時間（deltaMS の合計）
     this.holeIndex = 0;
     this.rect = null; // 画面の上のコースの長方形
@@ -284,19 +320,61 @@ export class Course {
     const { x, y, w, h } = this.rect;
     const pad = THEME.board.padding;
 
-    // 盤面とマス目
+    // 盤面
     const g = this.board.clear();
     drawBoard(g, x - pad, y - pad, w + pad * 2, h + pad * 2);
-    drawGrid(g, x, y, w, h, this.cellPx);
     if (!this.goal) return; // まだホールを読み込んでいない
+
+    // 床：すべてのマスに、灰色の床の画像を敷き詰める
+    this.drawFloor();
 
     // スタート：緑の輪。入力中のボールは、この輪の中央に止まっている
     this.drawStart();
 
-    // ブロック：マス目1つずつ、つやのある立体に
-    const sg = this.shapes.clear();
-    for (const o of this.obstacles) this.drawObstacle(sg, o);
+    // 障害物：色のブロックの画像を1マス1枚ずつ。下に影、まわりにふち
+    this.clearLayer(this.blocks);
+    this.blockShadow.clear();
+    this.blockEdges.clear();
+    for (const o of this.obstacles) this.drawObstacle(o);
     this.drawGoal();
+  }
+
+  // 画像を並べた Container を空にする（画像そのものは使い回すので消さない）
+  clearLayer(layer) {
+    layer.removeChildren().forEach((s) => s.destroy());
+  }
+
+  // 1マス分の画像を置く
+  addCell(layer, path, col, row) {
+    const cp = this.cellPx;
+    const s = new PIXI.Sprite(PIXI.Assets.get(path));
+    s.position.set(this.rect.x + col * cp, this.rect.y + row * cp);
+    s.setSize(cp, cp);
+    layer.addChild(s);
+    return s;
+  }
+
+  // 床：1マスごとに floor-1〜9 から選ぶ。左と上のマスと同じ画像は選ばない
+  // 選び方はホールごとに決まった並び（乱数の種を固定）なので、やり直しても変わらない
+  drawFloor() {
+    const { width, height, cell } = CONFIG.course;
+    const cols = Math.round(width / cell);
+    const rows = Math.round(height / cell);
+    const list = CONFIG.blocks.floor;
+    const rnd = makeRandom(CONFIG.blocks.floorSeed + (this.holeIndex + 1) * 1009);
+    const picks = [];
+    this.clearLayer(this.floor);
+    for (let row = 0; row < rows; row++) {
+      picks[row] = [];
+      for (let col = 0; col < cols; col++) {
+        const avoid = [picks[row][col - 1], picks[row - 1]?.[col]];
+        const choices = list.map((_, i) => i).filter((i) => !avoid.includes(i));
+        const pick = choices[Math.floor(rnd() * choices.length)];
+        picks[row][col] = pick;
+        const s = this.addCell(this.floor, list[pick], col, row);
+        s.tint = THEME.blockImage.floorTint; // 少し暗くして、奥にあるように見せる
+      }
+    }
   }
 
   // スタート：緑の輪。ブロックと同じ質感（下にずらした暗い影、面、左上のつや）
@@ -325,14 +403,27 @@ export class Course {
     this.startFlashMs = 0;
   }
 
-  drawObstacle(g, o) {
-    const colors = THEME.blocks[o.color] ?? THEME.blocks.blue;
+  // 障害物1つ：その形の色のブロックの画像を、すべてのマスに1枚ずつ貼る
+  // 下に右下へずらした濃い影、全体のふちに上と左は明るく、下と右は暗い細い線を付けて、盛り上がって見せる
+  drawObstacle(o) {
+    const bi = THEME.blockImage;
     const cp = this.cellPx;
+    const path = CONFIG.blocks.color[shapeColor(o.cols, o.rows)];
+    const x = this.rect.x + o.c * cp;
+    const y = this.rect.y + o.r * cp;
+    const w = o.cols * cp;
+    const h = o.rows * cp;
+    const off = cp * bi.shadowOffset;
+    this.blockShadow.rect(x + off, y + off, w, h).fill(bi.shadowColor);
     for (let i = 0; i < o.cols; i++) {
-      for (let j = 0; j < o.rows; j++) {
-        drawBlock(g, this.rect.x + (o.c + i) * cp, this.rect.y + (o.r + j) * cp, cp, cp, colors);
-      }
+      for (let j = 0; j < o.rows; j++) this.addCell(this.blocks, path, o.c + i, o.r + j);
     }
+    const lw = bi.edgeWidth;
+    const e = this.blockEdges;
+    e.moveTo(x + lw / 2, y + h - lw / 2).lineTo(x + lw / 2, y + lw / 2).lineTo(x + w - lw / 2, y + lw / 2)
+      .stroke({ width: lw, color: bi.edgeLight, alpha: bi.edgeLightAlpha });
+    e.moveTo(x + w - lw / 2, y + lw / 2).lineTo(x + w - lw / 2, y + h - lw / 2).lineTo(x + lw / 2, y + h - lw / 2)
+      .stroke({ width: lw, color: bi.edgeDark, alpha: bi.edgeDarkAlpha });
   }
 
   // ゴール：白と黒のチェッカー模様の輪

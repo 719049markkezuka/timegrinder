@@ -32,6 +32,38 @@ export const CONFIG = {
   // ゲーム画面、遊び方の画面、ボール選択の画面の背景の画像（1344×756。四隅に時計と歯車、まわりに額縁の線）
   gameBackground: 'assets/images/bg/game-bg.jpg',
 
+  // コースのブロックの画像（どれも 256×256 で、1枚が盤面の1マス分）
+  blocks: {
+    // 障害物の色のブロック（色の名前 → 画像）
+    color: {
+      red: 'assets/images/blocks/color/block-red.png',
+      green: 'assets/images/blocks/color/block-green.png',
+      blue: 'assets/images/blocks/color/block-blue.png',
+      orange: 'assets/images/blocks/color/block-orange.png',
+      purple: 'assets/images/blocks/color/block-purple.png',
+      yellow: 'assets/images/blocks/color/block-yellow.png',
+      pink: 'assets/images/blocks/color/block-pink.png',
+      cyan: 'assets/images/blocks/color/block-cyan.png',
+      magenta: 'assets/images/blocks/color/block-magenta.png',
+    },
+    // 盤面のすべてのマスに敷き詰める灰色の床（1マスごとに、この中から選ぶ）
+    floor: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `assets/images/blocks/gray/floor-${n}.png`),
+    floorSeed: 7331, // 床の並びを決める乱数の種（ホールの番号と組み合わせる。同じホールなら、やり直しても同じ並び）
+    // 障害物の形 → 色。1つの障害物は1つの色だけで作り、同じ形なら、どのホールでも同じ色にする
+    // 形の名前：single（1マス）、horizontal（横に長い棒）、vertical（縦に長い棒）、square2（2×2）、L（L字）、T（T字）
+    // それ以外の形は others（「横のマス数x縦のマス数」→ 色）。others にない形は otherColors から形ごとに決まった色を選ぶ
+    shapeColors: {
+      single: 'yellow',
+      horizontal: 'red',
+      vertical: 'blue',
+      square2: 'orange',
+      L: 'green',
+      T: 'purple',
+      others: { '4x2': 'pink', '2x3': 'cyan', '3x2': 'magenta' },
+      otherColors: ['pink', 'cyan', 'magenta'],
+    },
+  },
+
   // ビットマップフォント（BMFont のテキスト形式。同じフォルダの timeguesser.png と1組。フォント名は "TimeGuesser"）
   fonts: {
     bitmap: 'assets/fonts/timeguesser.fnt',
