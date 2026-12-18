@@ -32,6 +32,19 @@ export const CONFIG = {
   // ゲーム画面、遊び方の画面、ボール選択の画面の背景の画像（1344×756。四隅に時計と歯車、まわりに額縁の線）
   gameBackground: 'assets/images/bg/game-bg.jpg',
 
+  // 9ホールのまとめの画面の称号（js/resultScreen.js）。9ホールの平均点で決める
+  // tiers は上から順に調べ、平均点が min 以上の最初の称号にする（どれにも当たらないときは、いちばん下の称号）
+  // watch：称号の懐中時計（248×484、上に鎖が付いている）、plate：称号の名前の札。どちらも背景透明
+  rank: {
+    tiers: [
+      { min: 95, name: 'BLACK DIAMOND', watch: 'assets/images/rank/watch-black-diamond.png', plate: 'assets/images/rank/plate-black-diamond.png', sparkle: true },
+      { min: 90, name: 'DIAMOND', watch: 'assets/images/rank/watch-diamond.png', plate: 'assets/images/rank/plate-diamond.png', sparkle: true },
+      { min: 80, name: 'GOLD', watch: 'assets/images/rank/watch-gold.png', plate: 'assets/images/rank/plate-gold.png', sparkle: false },
+      { min: 65, name: 'SILVER', watch: 'assets/images/rank/watch-silver.png', plate: 'assets/images/rank/plate-silver.png', sparkle: false },
+      { min: -Infinity, name: 'BRONZE', watch: 'assets/images/rank/watch-bronze.png', plate: 'assets/images/rank/plate-bronze.png', sparkle: false },
+    ],
+  },
+
   // ゲーム画面の枠とバーの画像（背景透明。位置と幅は画像のピクセル）
   ui: {
     // 上部の平均点の看板（888×772、背景透明）。鎖で吊られた木の看板で、「AVERAGE SCORE」の文字は画像に描かれている
