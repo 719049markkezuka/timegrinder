@@ -94,7 +94,7 @@
 - assets/images/blocks/　コースのブロック（color/ に障害物の色のブロック block-red、green、blue、orange、purple、yellow、pink、cyan、magenta、gray/ に床の floor-1〜9。どれも 256×256 の PNG で、1枚が1マス分）
 - assets/images/balls/　ボールの画像（dragon、turtle、rooster、rabbit、bird の PNG。背景が透明な正方形）
 - assets/images/score/　点数の画面のネオンランプ時計の本体（nixie-base.png、背景が透明、1062×476。管の中と札は空）と背景（score-bg.jpg、1344×756。下の部分は木のテーブル）
-- assets/images/start/　スタート画面の石のブロックの壁（wall.jpg）。前のロゴ（logo.png）は今は使わない
+- assets/images/start/　スタート画面の石のブロックの壁（wall.jpg）
 - assets/images/rank/　まとめの画面の称号（watch-bronze、silver、gold、diamond、black-diamond：鎖の付いた懐中時計 248×484、plate-同じ名前：称号の名前の札。どれも背景が透明）
 - assets/images/logo/　スタート画面の時計とロゴ（clock-open.png：ロゴが見えている時計、clock-closed-top.png と clock-closed-bottom.png：閉じた時計の上半分と下半分。3枚とも632×632、背景が透明、重ねるとぴったり合う）
 - assets/fonts/　ビットマップフォント（timeguesser.fnt と timeguesser.png の1組。BMFont のテキスト形式）

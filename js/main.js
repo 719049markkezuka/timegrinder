@@ -183,8 +183,6 @@ function finishHole() {
   phase = 'result';
   nextMsLeft = CONFIG.course.revealDelayMs;
   hud.showResult(lastResult);
-  // 前もって求めた時間と、実際に測った時間のずれ（確認用）
-  console.log(`HOLE ${score.holeNumber}：前もって求めた時間 ${course.expected.seconds.toFixed(3)} 秒、実際 ${actual.toFixed(3)} 秒`);
 }
 
 // スタート画面を出す（ゲームを開いたときと、スコアカードの TITLE ボタン）
