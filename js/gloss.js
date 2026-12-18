@@ -71,36 +71,12 @@ export function setType(text, value, kind, screenH, maxW = Infinity) {
   }
 }
 
-// ブロック：上と左を明るく、下と右を暗くして、面の上半分につやを乗せる
-export function drawBlock(g, x, y, w, h, colors) {
-  const t = THEME.block;
-  const gap = t.gap;
-  x += gap / 2;
-  y += gap / 2;
-  w -= gap;
-  h -= gap;
-  const b = Math.max(2, Math.min(w, h) * t.bevel);
-  const r = t.radius;
-  g.roundRect(x, y, w, h, r).fill(colors.dark);
-  g.roundRect(x, y, w - b, h - b, r).fill(colors.light);
-  g.roundRect(x + b, y + b, w - b * 2, h - b * 2, Math.max(1, r - 2)).fill(colors.face);
-  g.roundRect(x + b, y + b, w - b * 2, (h - b * 2) * 0.45, Math.max(1, r - 2)).fill({ color: 0xffffff, alpha: t.gloss });
-}
-
 // 盤面：下の影、濃い紺の面、明るいふち
 export function drawBoard(g, x, y, w, h) {
   const t = THEME.board;
   g.roundRect(x, y + t.shadowOffset, w, h, t.radius).fill(t.shadow);
   g.roundRect(x, y, w, h, t.radius).fill(t.fill);
   g.roundRect(x, y, w, h, t.radius).stroke({ width: t.rimWidth, color: t.rim, alignment: 1 });
-}
-
-// 盤面のマス目：細い線でうっすらと
-export function drawGrid(g, x, y, w, h, cell) {
-  const t = THEME.board;
-  for (let gx = x + cell; gx < x + w - 0.5; gx += cell) g.moveTo(gx, y).lineTo(gx, y + h);
-  for (let gy = y + cell; gy < y + h - 0.5; gy += cell) g.moveTo(x, gy).lineTo(x + w, gy);
-  g.stroke({ width: t.gridWidth, color: t.grid });
 }
 
 // ボール：つやのある白い丸。下側に影、上に小さな光の点
