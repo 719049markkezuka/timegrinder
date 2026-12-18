@@ -10,6 +10,7 @@ import { StartScreen } from './startScreen.js';
 import { HowToPlay } from './howToPlay.js';
 import { BallSelect } from './ballSelect.js';
 import { trailTexture } from './trail.js';
+import { coverSprite } from './gloss.js';
 import { Transition } from './transition.js';
 import { THEME } from './theme.js';
 
@@ -36,7 +37,7 @@ app.ticker.minFPS = 0;
 // 小さく縮めて出すので、ミップマップを作ってなめらかにする
 // 5枚の小さな画像なので、Worker を使わずにふつうに読み込む（Worker での読み込みが終わらない環境があったため）
 PIXI.Assets.setPreferences({ preferWorkers: false });
-const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall, CONFIG.nixie.image, CONFIG.nixie.background, CONFIG.buttons.start.image, CONFIG.buttons.next.image];
+const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall, CONFIG.nixie.image, CONFIG.nixie.background, CONFIG.buttons.start.image, CONFIG.buttons.next.image, CONFIG.gameBackground];
 await PIXI.Assets.load(imagePaths.map((p) => ({ alias: p, src: p, data: { autoGenerateMipmaps: true } })));
 
 // ビットマップフォント（config.js の fonts.bitmap。.fnt と同じフォルダの .png を一緒に読み込む）
@@ -61,7 +62,7 @@ async function loadFonts() {
 await loadFonts();
 
 // 奥から：背景 → コースの盤面 → ボール → 向きの矢印 → 速さの見本 → 文字の表示と帯 → 帯のバー → 点数の演出 → スコアカード
-const background = new PIXI.Graphics();
+const background = new PIXI.Sprite(PIXI.Assets.get(CONFIG.gameBackground)); // 背景の画像（config.js の gameBackground）
 const course = new Course();
 const ball = new Ball();
 const arrow = new PIXI.Graphics();
@@ -79,17 +80,9 @@ app.stage.addChild(startScreen.view, howToPlay.view, ballSelect.view); // スタ
 const transition = new Transition(app.renderer); // ホールが切り替わるときの演出
 app.stage.addChild(transition.view); // 切り替えの演出はいちばん手前
 
-// 背景：落ち着いた紺の、ごく弱い縦のグラデーション（細い横の帯を少しずつ色を変えて重ねる）
+// 背景：画像で画面全体を覆う（縦横比を保って拡大し、はみ出した部分は切る）
 function drawBackground(w, h) {
-  const { top, bottom } = THEME.background;
-  const steps = 48;
-  const mix = (a, b, t) => Math.round(a + (b - a) * t);
-  background.clear();
-  for (let i = 0; i < steps; i++) {
-    const t = i / (steps - 1);
-    const color = (mix(top >> 16, bottom >> 16, t) << 16) | (mix((top >> 8) & 255, (bottom >> 8) & 255, t) << 8) | mix(top & 255, bottom & 255, t);
-    background.rect(0, (h * i) / steps, w, h / steps + 1).fill(color);
-  }
+  coverSprite(background, w, h);
 }
 
 const prediction = new Prediction();

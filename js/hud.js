@@ -86,7 +86,9 @@ export class Hud {
     const laneExtra = 16;
 
     const fixedH = top.heightPx + gap + pad * 2 + b.shadowOffset + gap + bandH + gap + captionH + pad * 2 + laneExtra + THEME.layout.bottom;
-    const scale = Math.max(0.2, Math.min((width - top.margin * 2 - pad * 2) / W, (height - fixedH) / (H + r * 2)));
+    // 左右は、背景の四隅の時計と額縁の線が隠れすぎないように、画面の幅の THEME.layout.side ずつあける
+    const side = Math.max(top.margin, width * THEME.layout.side);
+    const scale = Math.max(0.2, Math.min((width - side * 2 - pad * 2) / W, (height - fixedH) / (H + r * 2)));
     const courseW = W * scale;
     const courseH = H * scale;
     const x = (width - courseW) / 2;
@@ -106,8 +108,8 @@ export class Hud {
     };
 
     // 上の表示
-    setType(this.holeText, null, 'subheading', height, width / 2 - THEME.top.badge.width / 2 - top.margin * 2);
-    this.holeText.position.set(top.margin, top.heightPx / 2);
+    setType(this.holeText, null, 'subheading', height, width / 2 - THEME.top.badge.width / 2 - side - top.margin);
+    this.holeText.position.set(side, top.heightPx / 2);
     const bw = top.badge.width;
     const bh = top.badge.height;
     const bx = width / 2 - bw / 2;

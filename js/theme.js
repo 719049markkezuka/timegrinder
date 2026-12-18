@@ -2,7 +2,7 @@
 // 色、角の丸さ、つやの強さ、文字の書体と大きさ、配置の大きさをここにまとめる
 // コースの大きさ、速さ、時間などのゲームの値は config.js
 export const THEME = {
-  // 背景：ごく弱い縦のグラデーション
+  // 画面の下地の色（ゲーム画面、遊び方の画面、ボール選択の画面の背景は、config.js の gameBackground の画像）
   background: { top: 0x46568e, bottom: 0x3a4a80 },
 
   // 盤面（コースと速さの見本）
@@ -285,7 +285,8 @@ export const THEME = {
   },
 
   // 盤面どうしのすき間（px）
-  layout: { gap: 12, bottom: 12 },
+  // side：盤面と上部の表示の、画面の左右の端からのすき間（画面の幅に対する割合）。背景の四隅の時計と額縁の線が隠れすぎないように
+  layout: { gap: 12, bottom: 12, side: 0.05 },
 
   // 文字（js/gloss.js の typeText、setType）
   // 4つの大きさは、画面の高さが baseHeight（1080px）のときの値。実際の画面の高さに合わせて比率で縮める

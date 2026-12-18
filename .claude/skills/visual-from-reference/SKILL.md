@@ -31,7 +31,7 @@ description: 参考画像（UI、ゲーム画面、写真など）が貼られ�
 ### 4. PixiJS で描く
 - 描く前に、同じフォルダの pixijs-notes.md を読んで従う
 - 表示はすべて PixiJS 本体の機能で描く。ほかのライブラリやフィルター集は入れない
-- ボールの画像は assets/images/balls/ のものを使う。スタート画面のロゴと壁は assets/images/start/ の画像、点数の画面の背景とネオンランプ時計の本体は assets/images/score/ の画像、START と NEXT のボタンは assets/images/ui/ の画像（文字も画像に入っている）、メインの大きい文字は assets/fonts/ の歯車のビットマップフォント（それ以外の文字は Web フォント）を使う。それ以外は今までどおり図形で描く（図形、線、文字、グラデーション、BlurFilter、加算合成（blendMode add）で表現する）
+- ボールの画像は assets/images/balls/ のものを使う。スタート画面のロゴと壁は assets/images/start/ の画像、ゲーム画面、遊び方の画面、ボール選択の画面の背景は assets/images/bg/ の画像、点数の画面の背景とネオンランプ時計の本体は assets/images/score/ の画像、START と NEXT のボタンは assets/images/ui/ の画像（文字も画像に入っている）、メインの大きい文字は assets/fonts/ の歯車のビットマップフォント（それ以外の文字は Web フォント）を使う。それ以外は今までどおり図形で描く（図形、線、文字、グラデーション、BlurFilter、加算合成（blendMode add）で表現する）
 - 動きは ticker の経過時間（deltaMS）で計算し、フレーム数で数えない
 - 1回の作業では、頼まれた部分（例：計器盤だけ、窓の枠だけ）だけを変える
 

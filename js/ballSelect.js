@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEME } from './theme.js';
-import { ImageButton, imageButtonSize, drawVerticalGradient, typeText, setType, typeRange } from './gloss.js';
+import { ImageButton, imageButtonSize, coverSprite, typeText, setType, typeRange } from './gloss.js';
 
 // ボール選択の画面：遊び方の画面の NEXT を押したあとに出す
 // 上に「CHOOSE YOUR BALL」の見出し、中央に5つのボールを横に並べ、いちばん下に NEXT ボタン
@@ -86,7 +86,7 @@ export class BallSelect {
   constructor(renderer, onNext) {
     this.view = new PIXI.Container();
     this.view.visible = false;
-    this.background = new PIXI.Graphics();
+    this.background = new PIXI.Sprite(PIXI.Assets.get(CONFIG.gameBackground)); // 背景の画像（ゲーム画面と同じ）
     this.heading = typeText('heading', THEME.ballSelect.heading, { anchorX: 0.5, anchorY: 0.5 }); // 見出し：大見出し
     this.row = new PIXI.Container();
     this.choices = CONFIG.balls.list.map((info, i) => new BallChoice(info, () => this.select(i)));
@@ -135,7 +135,7 @@ export class BallSelect {
   // 画面の大きさが変わったとき
   layout(width, height) {
     const t = THEME.ballSelect;
-    drawVerticalGradient(this.background, width, height, THEME.background.top, THEME.background.bottom);
+    coverSprite(this.background, width, height);
 
     // 見出し（幅に収まらないときは、大見出しの大きさの範囲で縮める）
     setType(this.heading, null, 'heading', height, width * 0.9);

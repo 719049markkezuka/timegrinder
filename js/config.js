@@ -29,6 +29,9 @@ export const CONFIG = {
     next: { image: 'assets/images/ui/btn-next.png', width: 260, hitArea: { x: 0.05, y: 0.13, w: 0.9, h: 0.76 } }, // 964×323
   },
 
+  // ゲーム画面、遊び方の画面、ボール選択の画面の背景の画像（1344×756。四隅に時計と歯車、まわりに額縁の線）
+  gameBackground: 'assets/images/bg/game-bg.jpg',
+
   // ビットマップフォント（BMFont のテキスト形式。同じフォルダの timeguesser.png と1組。フォント名は "TimeGuesser"）
   fonts: {
     bitmap: 'assets/fonts/timeguesser.fnt',
