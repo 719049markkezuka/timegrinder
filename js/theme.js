@@ -33,6 +33,20 @@ export const THEME = {
     gloss: 0.28, // 面の上半分のつやの強さ（白の不透明度）
   },
 
+  // ブロックの画像（js/course.js）：灰色の床を奥に、色のブロックを手前に見せる
+  blockImage: {
+    floorTint: 0xb3b3b3, // 灰色の床に掛けて暗くする色（明るさ約70%）
+    shadowColor: 0x000000, // 色のブロックの下の、右下にずらした濃い影
+    shadowAlpha: 0.7,
+    shadowOffset: 0.12, // 影のずれ（1マスの大きさに対する割合）
+    shadowBlur: 4, // 影のふちのぼかし
+    edgeLight: 0xffffff, // 障害物全体のふちの、上と左の明るい細い線
+    edgeLightAlpha: 0.55,
+    edgeDark: 0x000000, // 下と右の暗い細い線
+    edgeDarkAlpha: 0.6,
+    edgeWidth: 2.5, // 線の太さ（px）
+  },
+
   // ゴール：黄色の輪。ゆっくり光る
   goal: {
     ringWidth: 0.3, // 輪の太さ（ゴールの半径に対する割合）。外側の大きさは変えず、内側へ太くする（チェッカー模様の2列が見えるように）
