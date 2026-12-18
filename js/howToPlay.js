@@ -85,7 +85,7 @@ export class HowToPlay {
     this.course.loadHole(0); // 見本のホールのゴールまでの時間をここで前もって求める
     this.sample.setSpeed(DEMO_HOLE.speed);
     this.hud.setHole(1);
-    this.hud.setAverage(null); // 平均点のバッジは「--」のまま
+    this.hud.setAverage(null); // 平均点の看板は「--」のまま
     const band = this.areas.band;
     this.flash.roundRect(band.x, band.y, band.w, band.h, THEME.band.radius).fill(THEME.howToPlay.flash);
     this.flash.alpha = 0;

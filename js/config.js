@@ -34,6 +34,8 @@ export const CONFIG = {
 
   // ゲーム画面の枠とバーの画像（背景透明。位置と幅は画像のピクセル）
   ui: {
+    // 上部の平均点の看板（888×772、背景透明）。鎖で吊られた木の看板で、「AVERAGE SCORE」の文字は画像に描かれている
+    averageSign: 'assets/images/ui/average-sign.png',
     // 入力と答え合わせの帯の枠（2528×330）。NineSliceSprite で、四隅の飾りがゆがまないように切り分ける
     panel: {
       image: 'assets/images/ui/panel.png',

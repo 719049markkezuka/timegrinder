@@ -38,12 +38,17 @@ export class Hud {
   constructor() {
     this.view = new PIXI.Container();
 
-    // 上の表示：左上にホール番号、中央に平均点のバッジ
+    // 上の表示：左上にホール番号、中央に鎖で吊られた平均点の看板
     this.holeText = typeText('subheading', 'HOLE 1', { anchorY: 0.5 });
-    this.badge = new PIXI.Graphics();
-    this.badgeLabel = typeText('label', 'AVERAGE', { anchorX: 0.5, anchorY: 0.5 });
-    this.badgeValue = typeText('subheading', '--', { anchorX: 0.5, anchorY: 0.5 });
-    this.view.addChild(this.holeText, this.badge, this.badgeLabel, this.badgeValue);
+    // 看板：鎖の上の端（画像の上の端の、左右の中央）を中心に揺らすので、そこを原点にした Container に入れる
+    this.sign = new PIXI.Container();
+    this.signImage = new PIXI.Sprite(PIXI.Assets.get(CONFIG.ui.averageSign));
+    this.badgeValue = typeText('subheading', '--', { anchorX: 0.5, anchorY: 0.5 }); // 平均点の数字（看板の木の部分）
+    this.badgeValue.style.dropShadow = { ...THEME.averageSign.numberShadow };
+    this.sign.addChild(this.signImage, this.badgeValue);
+    this.view.addChild(this.holeText, this.sign);
+    this.swingMs = 0; // いつもの揺れの経過時間
+    this.bumpMs = null; // 大きな揺れが始まってからの時間（揺れていないときは null）
 
     // 盤面の下の帯
     // 帯の枠：panel.png を NineSliceSprite で、四隅の飾りがゆがまないように伸ばす（入力と答え合わせで同じ枠）
@@ -92,14 +97,20 @@ export class Hud {
     const captionH = typeRange('label', height).max + 8;
     const gaugeH = THEME.sample.gaugeHeight; // 速さの見本の枠の画像の高さ
 
-    const fixedH = top.heightPx + gap + pad * 2 + b.shadowOffset + gap + bandH + gap + captionH + gaugeH + THEME.layout.bottom;
+    // 看板：縦横比を保って縮め、上の一部を画面の外に出す。上の帯の高さは、看板の見えている下の端に合わせる
+    const sg = THEME.averageSign;
+    const signTex = this.signImage.texture;
+    const ss = sg.height / signTex.height;
+    this.signScale = ss;
+    const topH = Math.max(top.heightPx, sg.height * (1 - sg.hide) + top.gap);
+    const fixedH = topH + gap + pad * 2 + b.shadowOffset + gap + bandH + gap + captionH + gaugeH + THEME.layout.bottom;
     // 左右は、背景の四隅の時計と額縁の線が隠れすぎないように、画面の幅の THEME.layout.side ずつあける
     const side = Math.max(top.margin, width * THEME.layout.side);
     const scale = Math.max(0.2, Math.min((width - side * 2 - pad * 2) / W, (height - fixedH) / H));
     const courseW = W * scale;
     const courseH = H * scale;
     const x = (width - courseW) / 2;
-    const courseY = top.heightPx + gap + pad;
+    const courseY = topH + gap + pad;
     const bandY = courseY + courseH + pad + b.shadowOffset + gap;
     const laneY = bandY + bandH + gap + captionH;
     const band = { x: x - pad, y: bandY, w: courseW + pad * 2, h: bandH };
@@ -123,21 +134,14 @@ export class Hud {
     };
 
     // 上の表示
-    setType(this.holeText, null, 'subheading', height, width / 2 - THEME.top.badge.width / 2 - side - top.margin);
+    const signW = signTex.width * ss;
+    setType(this.holeText, null, 'subheading', height, width / 2 - signW / 2 - side - top.margin);
     this.holeText.position.set(side, top.heightPx / 2);
-    const bw = top.badge.width;
-    const bh = top.badge.height;
-    const bx = width / 2 - bw / 2;
-    const by = top.heightPx / 2 - bh / 2;
-    const g = this.badge.clear();
-    g.roundRect(bx, by, bw, bh, top.badge.radius).fill(top.badge.fill);
-    g.roundRect(bx + 6, by + 5, bw - 12, bh * 0.4, top.badge.radius * 0.6).fill({ color: 0xffffff, alpha: top.badge.gloss });
-    g.roundRect(bx, by, bw, bh, top.badge.radius).stroke({ width: top.badge.rimWidth, color: top.badge.rim });
-    setType(this.badgeLabel, null, 'label', height, bw - 16);
-    const labelH = typeRange('label', height).max;
-    const valueH = typeRange('subheading', height).max;
-    this.badgeLabel.position.set(width / 2, by + 4 + labelH / 2);
-    this.badgeValue.position.set(width / 2, by + bh - 6 - valueH / 2);
+    // 看板の原点（鎖の上の端）は、画面の上の外
+    this.sign.position.set(width / 2, -sg.height * sg.hide);
+    this.signImage.scale.set(ss);
+    this.signImage.position.set(-signW / 2, 0);
+    this.badgeValue.position.set((sg.numberX - 0.5) * signW, sg.numberY * sg.height);
     this.setAverage(this.average ?? null);
 
     // 帯：枠の画像全体を帯の高さに合わせて縮小してから、横幅を合わせる
@@ -147,7 +151,8 @@ export class Hud {
     this.band.position.set(band.x, band.y);
     // 文字は、枠の飾りにかからない内側の範囲に、上下左右の中央をそろえて置く
     // 「HOLE 3」と入力の行は、内側の範囲で、下のキー操作の案内とまとめて上下の中央にそろえる
-    const blockH = subH + 10 + labelH; // labelH：上で求めた最小ラベルの高さ
+    const labelH = typeRange('label', height).max;
+    const blockH = subH + 10 + labelH;
     const blockTop = inner.y + (inner.h - blockH) / 2;
     this.inputY = blockTop + subH / 2;
     this.mainText.position.set(inner.x + inner.w / 2, this.inputY);
@@ -170,10 +175,26 @@ export class Hud {
     setType(this.holeText, `HOLE ${holeNumber}`, 'subheading', this.screenH);
   }
 
-  // まだ1ホールも終えていないときは「--」
-  setAverage(average) {
+  // まだ1ホールも終えていないときは「--」。小数第2位まで
+  // 木の部分からはみ出さない大きさにする（幅は中見出しの大きさの範囲で縮め、高さが上限をこえるときはさらに縮める）
+  // bump：平均点を更新したとき（点数がすべて止まったとき）に true。看板が一度だけ少し大きく揺れる
+  // そのときゲーム画面は点数の画面に隠れているので、揺れは次にゲーム画面が見えたとき（releaseBump）に始める
+  setAverage(average, { bump = false } = {}) {
     this.average = average;
-    setType(this.badgeValue, average === null ? '--' : Score.format(average), 'subheading', this.screenH, THEME.top.badge.width - 16);
+    const sg = THEME.averageSign;
+    const tex = this.signImage.texture;
+    const ss = this.signScale ?? sg.height / tex.height;
+    setType(this.badgeValue, average === null ? '--' : Score.format(average), 'subheading', this.screenH, tex.width * ss * sg.numberMaxW);
+    const maxH = tex.height * ss * sg.numberMaxH;
+    if (this.badgeValue.height > maxH) this.badgeValue.scale.set(this.badgeValue.scale.x * (maxH / this.badgeValue.height));
+    if (bump) this.bumpPending = true;
+  }
+
+  // ゲーム画面がまた見えたときに呼ぶ：平均点が更新されていたら、看板を一度だけ大きく揺らす
+  releaseBump() {
+    if (!this.bumpPending) return;
+    this.bumpPending = false;
+    this.bumpMs = 0;
   }
 
   // ---- 帯 ----
@@ -347,5 +368,16 @@ export class Hud {
   // 毎フレーム呼ぶ。dtMs は ticker.deltaMS（スコアカードのボタンの動き）
   update(dtMs) {
     if (this.scorecard.visible && this.titleButton) this.titleButton.update(dtMs);
+    // 看板の揺れ：いつもはゆっくり小さく左右に揺れ、平均点が更新されたときだけ一度大きく揺れて、元の揺れに戻る
+    const sg = THEME.averageSign;
+    this.swingMs = (this.swingMs + dtMs) % sg.swingPeriodMs;
+    let deg = sg.swingDeg * Math.sin((this.swingMs / sg.swingPeriodMs) * Math.PI * 2);
+    if (this.bumpMs !== null) {
+      this.bumpMs += dtMs;
+      const k = Math.min(1, this.bumpMs / sg.bumpMs);
+      deg += sg.bumpDeg * (1 - k) * (1 - k) * Math.sin(k * sg.bumpSwings * Math.PI * 2);
+      if (k >= 1) this.bumpMs = null;
+    }
+    this.sign.rotation = (deg * Math.PI) / 180;
   }
 }
