@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { Score } from './score.js';
 import { THEME } from './theme.js';
-import { typeText, setType, typeRange, drawBand, drawBoard, BlockButton } from './gloss.js';
+import { typeText, setType, typeRange, drawBoard, BlockButton } from './gloss.js';
 
 // 画面の配置（上の表示 → コースの盤面 → 帯 → 速さの見本の盤面）と、
 // 上の表示（ホール番号と平均点のバッジ）、盤面の下の帯（入力、答え合わせ、予想・実際・差）、スコアカード
@@ -46,7 +46,15 @@ export class Hud {
     this.view.addChild(this.holeText, this.badge, this.badgeLabel, this.badgeValue);
 
     // 盤面の下の帯
-    this.band = new PIXI.Graphics();
+    // 帯の枠：panel.png を NineSliceSprite で、四隅の飾りがゆがまないように伸ばす（入力と答え合わせで同じ枠）
+    const panel = CONFIG.ui.panel;
+    this.band = new PIXI.NineSliceSprite({
+      texture: PIXI.Assets.get(panel.image),
+      leftWidth: panel.slice.left,
+      rightWidth: panel.slice.right,
+      topHeight: panel.slice.top,
+      bottomHeight: panel.slice.bottom,
+    });
     this.mainText = typeText('subheading', '', { anchorX: 0.5, anchorY: 0.5 }); // 「HOLE 3」
     // 入力中：「How many seconds to the goal?」と、入力した数字と、点滅するカーソル
     this.inputRow = new PIXI.Container();
@@ -79,31 +87,38 @@ export class Hud {
     const pad = b.padding + b.rimWidth;
     const gap = THEME.layout.gap;
     const { width: W, height: H } = CONFIG.course;
-    const r = CONFIG.ball.radius;
     const bandH = THEME.band.heightPx;
     this.screenH = height;
     const captionH = typeRange('label', height).max + 8;
-    const laneExtra = 16;
+    const gaugeH = THEME.sample.gaugeHeight; // 速さの見本の枠の画像の高さ
 
-    const fixedH = top.heightPx + gap + pad * 2 + b.shadowOffset + gap + bandH + gap + captionH + pad * 2 + laneExtra + THEME.layout.bottom;
+    const fixedH = top.heightPx + gap + pad * 2 + b.shadowOffset + gap + bandH + gap + captionH + gaugeH + THEME.layout.bottom;
     // 左右は、背景の四隅の時計と額縁の線が隠れすぎないように、画面の幅の THEME.layout.side ずつあける
     const side = Math.max(top.margin, width * THEME.layout.side);
-    const scale = Math.max(0.2, Math.min((width - side * 2 - pad * 2) / W, (height - fixedH) / (H + r * 2)));
+    const scale = Math.max(0.2, Math.min((width - side * 2 - pad * 2) / W, (height - fixedH) / H));
     const courseW = W * scale;
     const courseH = H * scale;
     const x = (width - courseW) / 2;
     const courseY = top.heightPx + gap + pad;
     const bandY = courseY + courseH + pad + b.shadowOffset + gap;
-    const laneY = bandY + bandH + gap + captionH + pad;
-    const laneH = r * 2 * scale + laneExtra;
+    const laneY = bandY + bandH + gap + captionH;
     const band = { x: x - pad, y: bandY, w: courseW + pad * 2, h: bandH };
+    // 帯の枠の、飾り（四隅の歯車など）にかからない内側の範囲。枠の画像は帯の高さに合わせて縮める
+    const ps = bandH / PIXI.Assets.get(CONFIG.ui.panel.image).height;
+    const safeX = CONFIG.ui.panel.safe.x * ps;
+    const safeY = CONFIG.ui.panel.safe.y * ps;
+    const inner = { x: band.x + safeX, y: band.y + safeY, w: band.w - safeX * 2, h: bandH - safeY * 2 };
+    this.panelScale = ps;
+    this.inner = inner;
+    const subH = typeRange('subheading', height).max;
 
     this.areas = {
       scale,
       course: { x, y: courseY, w: courseW, h: courseH },
-      lane: { x, y: laneY, w: courseW, h: laneH },
+      lane: { x, y: laneY, w: courseW, h: gaugeH },
       band,
-      bars: { x: band.x + 20, y: band.y + 52, w: band.w - 40, h: bandH - 60 },
+      // 2本のバー：内側の範囲の、予想・実際・差の数字の下
+      bars: { x: inner.x, y: inner.y + subH + 6, w: inner.w, h: inner.h - subH - 6 },
       screen: { w: width, h: height },
     };
 
@@ -125,16 +140,24 @@ export class Hud {
     this.badgeValue.position.set(width / 2, by + bh - 6 - valueH / 2);
     this.setAverage(this.average ?? null);
 
-    // 帯
-    drawBand(this.band.clear(), band.x, band.y, band.w, band.h);
-    this.mainText.position.set(band.x + band.w / 2, band.y + band.h / 2 - 10);
-    setType(this.mainText, null, 'subheading', height, band.w - 40);
-    this.hintText.position.set(band.x + band.w / 2, band.y + band.h - 6);
-    setType(this.hintText, null, 'label', height, band.w - 40);
-    this.summary.position.set(band.x + 20, band.y + 28);
+    // 帯：枠の画像全体を帯の高さに合わせて縮小してから、横幅を合わせる
+    this.band.scale.set(ps);
+    this.band.width = band.w / ps;
+    this.band.height = bandH / ps;
+    this.band.position.set(band.x, band.y);
+    // 文字は、枠の飾りにかからない内側の範囲に、上下左右の中央をそろえて置く
+    // 「HOLE 3」と入力の行は、内側の範囲で、下のキー操作の案内とまとめて上下の中央にそろえる
+    const blockH = subH + 10 + labelH; // labelH：上で求めた最小ラベルの高さ
+    const blockTop = inner.y + (inner.h - blockH) / 2;
+    this.inputY = blockTop + subH / 2;
+    this.mainText.position.set(inner.x + inner.w / 2, this.inputY);
+    setType(this.mainText, null, 'subheading', height, inner.w);
+    this.hintText.position.set(inner.x + inner.w / 2, blockTop + blockH);
+    setType(this.hintText, null, 'label', height, inner.w);
+    this.summary.position.set(inner.x, inner.y + subH / 2);
     this.inputKey = null;
     if (this.mode === 'input') this.placeInput();
-    if (this.pairs) layoutPairs(this.summary, this.pairs, height, band.w - 40);
+    if (this.pairs) layoutPairs(this.summary, this.pairs, height, inner.w);
 
     if (this.scorecard.visible && this.lastScore) this.showScorecard(this.lastScore);
     return this.areas;
@@ -160,7 +183,7 @@ export class Hud {
     this.mode = 'intro';
     this.mainText.visible = true;
     this.inputRow.visible = false;
-    setType(this.mainText, `HOLE ${holeNumber}`, 'subheading', this.screenH, this.areas.band.w - 40);
+    setType(this.mainText, `HOLE ${holeNumber}`, 'subheading', this.screenH, this.inner.w);
     this.hintText.visible = true;
     this.summary.visible = false;
     this.pairs = null;
@@ -182,9 +205,8 @@ export class Hud {
     this.summary.visible = false;
   }
 
-  // 入力の行：質問（ラベル）、数字（ビットマップフォント）、カーソルを横に並べ、帯の真ん中に置く
+  // 入力の行：質問（ラベル）、数字（ビットマップフォント）、カーソルを横に並べ、帯の枠の内側の範囲の真ん中に置く
   placeInput() {
-    const band = this.areas.band;
     const gap = THEME.band.gap;
     const h = this.screenH;
     setType(this.question, null, 'label', h);
@@ -198,8 +220,9 @@ export class Hud {
     this.cursor.clear();
     if (this.cursorOn) this.cursor.rect(cx, -ch / 2, THEME.band.cursorWidth, ch).fill(THEME.band.cursorColor);
     const w = cx + THEME.band.cursorWidth;
-    this.inputRow.scale.set(Math.min(1, (band.w - 40) / w));
-    this.inputRow.position.set(band.x + band.w / 2 - (w * this.inputRow.scale.x) / 2, band.y + band.h / 2 - 10);
+    const inner = this.inner;
+    this.inputRow.scale.set(Math.min(1, inner.w / w));
+    this.inputRow.position.set(inner.x + inner.w / 2 - (w * this.inputRow.scale.x) / 2, this.inputY);
   }
 
   // 答え合わせ中：予想だけを出し、下にバー
@@ -209,7 +232,7 @@ export class Hud {
     this.inputRow.visible = false;
     this.hintText.visible = false;
     this.pairs = [{ label: 'GUESS', value: Score.format(predicted) }];
-    layoutPairs(this.summary, this.pairs, this.screenH, this.areas.band.w - 40);
+    layoutPairs(this.summary, this.pairs, this.screenH, this.inner.w);
     this.summary.visible = true;
   }
 
@@ -221,7 +244,7 @@ export class Hud {
       { label: 'ACTUAL', value: Score.format(result.actual) },
       { label: 'DIFFERENCE', value: Score.formatDiff(result.diff) },
     ];
-    layoutPairs(this.summary, this.pairs, this.screenH, this.areas.band.w - 40);
+    layoutPairs(this.summary, this.pairs, this.screenH, this.inner.w);
     this.summary.visible = true;
     this.hintText.visible = false;
   }

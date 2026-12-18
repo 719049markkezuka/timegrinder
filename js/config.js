@@ -32,6 +32,27 @@ export const CONFIG = {
   // ゲーム画面、遊び方の画面、ボール選択の画面の背景の画像（1344×756。四隅に時計と歯車、まわりに額縁の線）
   gameBackground: 'assets/images/bg/game-bg.jpg',
 
+  // ゲーム画面の枠とバーの画像（背景透明。位置と幅は画像のピクセル）
+  ui: {
+    // 入力と答え合わせの帯の枠（2528×330）。NineSliceSprite で、四隅の飾りがゆがまないように切り分ける
+    panel: {
+      image: 'assets/images/ui/panel.png',
+      slice: { left: 300, right: 300, top: 120, bottom: 120 }, // 切り分けの幅
+      safe: { x: 300, y: 40 }, // 文字やバーを置く内側の範囲：左右と上下のふちからの幅（四隅の歯車などの飾りにかからない）
+    },
+    // 速さの見本の枠（2128×352）。中央の横長のガラスの管の中を、見本のボールが左端から右端まで動く
+    gauge: {
+      image: 'assets/images/ui/speed-gauge.png',
+      tube: { left: 243, right: 1877, top: 152, bottom: 199 }, // 管の位置
+    },
+    // 答え合わせのバー（青が予想、赤が実際）。伸び縮みさせず、左から見える範囲（マスク）を広げて「伸びる」ように見せる
+    bars: {
+      guess: 'assets/images/ui/bar-guess.png',
+      actual: 'assets/images/ui/bar-actual.png',
+      tube: { left: 20, right: 2490, top: 21, bottom: 131 }, // バーの中の管の位置（左端が 0 秒、右端がいちばん長い時間）
+    },
+  },
+
   // コースのブロックの画像（どれも 256×256 で、1枚が盤面の1マス分）
   blocks: {
     // 障害物の色のブロック（色の名前 → 画像）

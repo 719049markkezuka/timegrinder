@@ -112,25 +112,6 @@ export function drawBall(g, r) {
   g.circle(0, 0, r).stroke({ width: Math.max(1.5, r * 0.08), color: t.outline });
 }
 
-// 角の丸いバー（ブロックと同じ質感）
-export function drawBar(g, x, y, w, h, colors) {
-  const r = Math.min(THEME.bars.radius, h / 2, w / 2);
-  const b = Math.max(2, h * 0.16);
-  g.roundRect(x, y, w, h, r).fill(colors.dark);
-  g.roundRect(x, y, w, h - b, r).fill(colors.light);
-  if (w > b * 2) {
-    g.roundRect(x + b * 0.6, y + b * 0.6, w - b * 1.2, h - b * 1.8, Math.max(1, r - b)).fill(colors.face);
-    g.roundRect(x + b * 0.6, y + b * 0.6, w - b * 1.2, (h - b * 1.8) * 0.45, Math.max(1, r - b)).fill({ color: 0xffffff, alpha: THEME.block.gloss });
-  }
-}
-
-// 半透明の横長の帯
-export function drawBand(g, x, y, w, h) {
-  const t = THEME.band;
-  g.roundRect(x, y, w, h, t.radius).fill({ color: t.fill, alpha: t.alpha });
-  g.roundRect(x, y, w, h, t.radius).stroke({ width: 2, color: t.rim, alpha: t.rimAlpha });
-}
-
 // ごく弱い縦のグラデーション（細い横の帯を少しずつ色を変えて重ねる）
 // 背景の画像：縦横比を保って、w × h の範囲を覆う大きさにし、真ん中に置く（はみ出した部分は画面や枠の外になる）
 export function coverSprite(sprite, w, h) {
