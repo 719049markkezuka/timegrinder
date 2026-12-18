@@ -106,8 +106,13 @@ export const CONFIG = {
   // スタート画面（js/startScreen.js）の画像と、壁が割れてロゴとボタンが出るまでの動き。時間はミリ秒
   // 揺れの強さは px。開く3回の距離は、画面の高さに対する割合（上半分と下半分、それぞれの動いた合計）
   startScreen: {
-    logo: 'assets/images/start/logo.png', // ロゴ（背景が透明な PNG）
     wall: 'assets/images/start/wall.jpg', // 石のブロックの壁
+    // 時計が開いてロゴが現れる演出の画像（3枚とも 632×632、背景透明、時計の中心は画像の中心。重ねるとぴったり合う）
+    clock: {
+      open: 'assets/images/logo/clock-open.png', // ロゴ「TIME GUESSER」が見えている時計（いちばん下）
+      top: 'assets/images/logo/clock-closed-top.png', // 閉じた時計の上半分
+      bottom: 'assets/images/logo/clock-closed-bottom.png', // 閉じた時計の下半分
+    },
     // 1. 壁（wallMs）：少し間をおいて「ガン」と揺れ、真ん中に横のひびが入る
     wallMs: 600,
     crackAtMs: 300, // ひびが入る時刻
@@ -119,16 +124,8 @@ export const CONFIG = {
     openPauseMs: [200, 200], // 1回目と2回目のあとに止まっている時間
     openSteps: [0.06, 0.14, 0.62], // 1回目、2回目、3回目で開いた位置（3回目は画面の外）
     stepShake: { px: 6, ms: 180 }, // 1回開くたびの小さな揺れ
-    // 3. ロゴ（logoMs）：少し大きい状態から一気に縮んで止まり、強く揺れて衝撃の輪が広がる
-    logoMs: 500,
-    logoPopMs: 200, // 縮んで止まるまで
-    logoScaleFrom: 1.45, // 出てきたときの大きさ（この倍率から縮む）
-    logoShake: { px: 16, ms: 360 }, // 止まった瞬間の強い揺れ
-    ringMs: 520, // 衝撃の輪が広がって消えるまで
-    floatPx: 6, // そのあと、ロゴがふわふわ上下に動く幅
-    floatPeriodMs: 3200, // ふわふわの1往復の時間
-    // 4. START ボタン（buttonMs）：小さい状態から、少し大きくなりすぎてから戻る。まわりに柔らかい光
-    buttonMs: 600,
+    // 3. 時計が開いてロゴが現れる（時間、角度、距離、揺れの強さは theme.js の startScreen.clock）
+    // 4. START ボタン：フェードインして、まわりに柔らかい光が広がる
     glowMs: 700, // 光が広がって消えるまで
     // 割れ目の形（長さは画面の px）。スタート画面を開いたときに1回だけ作る
     crack: {
