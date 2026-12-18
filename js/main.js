@@ -37,7 +37,7 @@ app.ticker.minFPS = 0;
 // 小さく縮めて出すので、ミップマップを作ってなめらかにする
 // 5枚の小さな画像なので、Worker を使わずにふつうに読み込む（Worker での読み込みが終わらない環境があったため）
 PIXI.Assets.setPreferences({ preferWorkers: false });
-const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall, CONFIG.nixie.image, CONFIG.nixie.background, CONFIG.buttons.start.image, CONFIG.buttons.next.image, CONFIG.gameBackground, ...Object.values(CONFIG.blocks.color), ...CONFIG.blocks.floor, CONFIG.ui.panel.image, CONFIG.ui.gauge.image, CONFIG.ui.bars.guess, CONFIG.ui.bars.actual];
+const imagePaths = [...CONFIG.balls.list.flatMap((b) => [b.path, b.trail]), CONFIG.startScreen.logo, CONFIG.startScreen.wall, CONFIG.nixie.image, CONFIG.nixie.background, CONFIG.buttons.start.image, CONFIG.buttons.next.image, CONFIG.gameBackground, ...Object.values(CONFIG.blocks.color), ...CONFIG.blocks.floor, CONFIG.ui.panel.image, CONFIG.ui.gauge.image, CONFIG.ui.averageSign, CONFIG.ui.bars.guess, CONFIG.ui.bars.actual];
 await PIXI.Assets.load(imagePaths.map((p) => ({ alias: p, src: p, data: { autoGenerateMipmaps: true } })));
 
 // ビットマップフォント（config.js の fonts.bitmap。.fnt と同じフォルダの .png を一緒に読み込む）
@@ -210,6 +210,7 @@ function playTransition(text, prepare, nextPhase) {
     },
     onDone: () => {
       phase = nextPhase;
+      if (nextPhase === 'input') hud.releaseBump(); // 平均点が更新されていたら、看板を一度大きく揺らす
     },
   });
 }
@@ -392,7 +393,8 @@ app.ticker.add((ticker) => {
   }
   if (reveal.update(dtMs)) {
     // すべての桁が止まった：ここで平均点を更新し、NEXT を待つ（ボタンは振動が止まったら点数の下に出る）
-    hud.setAverage(score.average);
+    // 看板の大きな揺れは、次のホールでゲーム画面が見えたときに始める（今は点数の画面に隠れている）
+    hud.setAverage(score.average, { bump: true });
     phase = 'after';
   }
 

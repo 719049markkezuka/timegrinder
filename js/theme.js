@@ -98,9 +98,26 @@ export const THEME = {
 
   // 画面上部
   top: {
-    heightPx: 92, // 上の帯の高さ（px）
+    heightPx: 92, // 上の帯の高さの最小（px）。看板が下に出るときは、看板の下の端に合わせて広げる
     margin: 18, // 画面の端からのすき間（px）
-    badge: { fill: 0xc15cdb, rim: 0x8a4fd0, rimWidth: 4, radius: 22, width: 190, height: 76, gloss: 0.22 },
+    gap: 6, // 看板の下の端と、コースの盤面のすき間（px）
+  },
+
+  // 上部の平均点の看板（config.js の ui.averageSign の画像）
+  // 鎖の上の端（画像の上の端の、左右の中央）を中心に、ゆっくり小さく左右に揺れる
+  averageSign: {
+    height: 140, // 画像全体の高さ（px）。縦横比を保って縮める
+    hide: 0.18, // 画面の上の外に出す部分（画像の高さに対する割合）。鎖の上の端が画面の外に出て、上から吊られているように見せる
+    numberX: 0.5, // 平均点の数字の中心（画像の幅に対する割合）
+    numberY: 0.72, // 平均点の数字の中心（画像の高さに対する割合）。「AVERAGE SCORE」の下の木の部分
+    numberMaxW: 0.7, // 数字の幅の上限（画像の幅に対する割合）。木の部分からはみ出さないように
+    numberMaxH: 0.3, // 数字の高さの上限（画像の高さに対する割合）
+    numberShadow: { color: 0x000000, alpha: 0.75, blur: 3, distance: 2, angle: Math.PI / 3 }, // 数字の黒い影
+    swingDeg: 2, // いつもの揺れの角度（度）
+    swingPeriodMs: 3000, // いつもの揺れの周期（ミリ秒）
+    bumpDeg: 7, // 平均点が更新されたときの、大きな揺れの角度（度）
+    bumpMs: 1400, // 大きな揺れが収まるまでの時間（ミリ秒）
+    bumpSwings: 2, // 大きな揺れの間に、何回往復するか
   },
 
   // 盤面の下の帯（入力、答え合わせ、結果）
