@@ -132,6 +132,14 @@ export function drawBand(g, x, y, w, h) {
 }
 
 // ごく弱い縦のグラデーション（細い横の帯を少しずつ色を変えて重ねる）
+// 背景の画像：縦横比を保って、w × h の範囲を覆う大きさにし、真ん中に置く（はみ出した部分は画面や枠の外になる）
+export function coverSprite(sprite, w, h) {
+  const tex = sprite.texture;
+  const s = Math.max(w / tex.width, h / tex.height);
+  sprite.scale.set(s);
+  sprite.position.set((w - tex.width * s) / 2, (h - tex.height * s) / 2);
+}
+
 export function drawVerticalGradient(g, w, h, top, bottom, steps = 48) {
   const mix = (a, b, t) => Math.round(a + (b - a) * t);
   g.clear();

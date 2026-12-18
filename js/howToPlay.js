@@ -6,7 +6,7 @@ import { Course } from './course.js';
 import { Hud } from './hud.js';
 import { Sample } from './sample.js';
 import { ScoreReveal } from './scoreReveal.js';
-import { ImageButton, imageButtonSize, drawVerticalGradient, typeText, setType, typeRange } from './gloss.js';
+import { ImageButton, imageButtonSize, coverSprite, typeText, setType, typeRange } from './gloss.js';
 
 // 遊び方の画面：スタート画面の START を押したあとに出す
 // 上に「HOW TO PLAY」の見出し、中央にゲーム画面を小さくした見本のアニメーション、
@@ -46,7 +46,7 @@ export class HowToPlay {
     const t = THEME.howToPlay;
     this.view = new PIXI.Container();
     this.view.visible = false;
-    this.background = new PIXI.Graphics();
+    this.background = new PIXI.Sprite(PIXI.Assets.get(CONFIG.gameBackground)); // 背景の画像（ゲーム画面と同じ）
     this.heading = typeText('heading', t.heading, { anchorX: 0.5, anchorY: 0.5 }); // 見出し：大見出し
     this.shadow = new PIXI.Graphics(); // 見本の画面の下の影
     this.frame = new PIXI.Graphics(); // 見本の画面のふち（見本の上に重ねる）
@@ -65,8 +65,8 @@ export class HowToPlay {
   buildDemo(renderer) {
     const { width, height } = THEME.howToPlay.demoScreen;
     const demo = new PIXI.Container();
-    this.demoBg = new PIXI.Graphics();
-    drawVerticalGradient(this.demoBg, width, height, THEME.background.top, THEME.background.bottom);
+    this.demoBg = new PIXI.Sprite(PIXI.Assets.get(CONFIG.gameBackground)); // 見本の画面の背景も、ゲーム画面と同じ画像
+    coverSprite(this.demoBg, width, height);
     this.course = new DemoCourse();
     this.ball = new Ball();
     this.sample = new Sample();
@@ -122,7 +122,7 @@ export class HowToPlay {
   layout(width, height) {
     const t = THEME.howToPlay;
     this.size = { w: width, h: height };
-    drawVerticalGradient(this.background, width, height, THEME.background.top, THEME.background.bottom);
+    coverSprite(this.background, width, height);
 
     // 見出し（幅に収まらないときは、大見出しの大きさの範囲で縮める）
     setType(this.heading, null, 'heading', height, width * 0.9);
